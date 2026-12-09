@@ -20,6 +20,7 @@ NSString * const MDAppLanguageDidChangeNotification = @"MDAppLanguageDidChangeNo
 NSString * const MDProfileDidChangeNotification = @"MDProfileDidChangeNotification";
 NSString * const MDLibraryDidChangeNotification = @"MDLibraryDidChangeNotification";
 NSString * const MDDownloadDidChangeNotification = @"MDDownloadDidChangeNotification";
+NSString * const MDImageQualityDidChangeNotification = @"MDImageQualityDidChangeNotification";
 
 @interface LibraryStore ()
 @property (strong, nonatomic) NSMutableDictionary *root;
@@ -571,6 +572,16 @@ NSString * const MDDownloadDidChangeNotification = @"MDDownloadDidChangeNotifica
     return MDBool(record[@"complete"]) && [self refs:record contain:[self currentProfileID]];
 }
 
+- (BOOL)useDownloadedChapter:(NSString *)chapterID {
+    if (![self isChapterComplete:chapterID]) return NO;
+    if (![[APIClient sharedClient] hasServer]) return YES;
+    NSString *saved = MDString([self downloadRecord:chapterID create:NO][@"quality"]);
+    if (!saved.length) saved = @"saver";
+    NSString *current = [self imageQuality];
+    if (!current.length) current = @"saver";
+    return [saved isEqualToString:current];
+}
+
 - (BOOL)profileHasChapter:(NSString *)chapterID {
     return [self refs:[self downloadRecord:chapterID create:NO] contain:[self currentProfileID]];
 }
@@ -591,6 +602,8 @@ NSString * const MDDownloadDidChangeNotification = @"MDDownloadDidChangeNotifica
     record[@"mangaId"] = mangaID ?: @"";
     record[@"title"] = title ?: @"";
     record[@"pages"] = @(pageCount);
+    NSString *quality = [self imageQuality];
+    record[@"quality"] = quality.length ? quality : @"saver";
     if (!record[@"complete"]) record[@"complete"] = @NO;
     NSMutableArray *refs = [record[@"refs"] isKindOfClass:[NSArray class]] ? [record[@"refs"] mutableCopy] : [NSMutableArray array];
     if (profileID.length && ![refs containsObject:profileID]) [refs addObject:profileID];
@@ -604,6 +617,8 @@ NSString * const MDDownloadDidChangeNotification = @"MDDownloadDidChangeNotifica
     NSMutableDictionary *record = [self downloadRecord:chapterID create:NO];
     if (!record) return;
     record[@"complete"] = @YES;
+    NSString *quality = [self imageQuality];
+    record[@"quality"] = quality.length ? quality : @"saver";
     NSMutableArray *refs = [record[@"refs"] isKindOfClass:[NSArray class]] ? [record[@"refs"] mutableCopy] : [NSMutableArray array];
     if (profileID.length && ![refs containsObject:profileID]) [refs addObject:profileID];
     record[@"refs"] = refs;
@@ -919,6 +934,9 @@ NSString * const MDDownloadDidChangeNotification = @"MDDownloadDidChangeNotifica
         if (profile) profile[@"readingMode"] = MDString(clean[@"readingMode"]);
     }
     BOOL ok = [self save];
+    if (ok && clean[@"quality"]) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:MDImageQualityDidChangeNotification object:clean[@"quality"]];
+    }
     if (!ok && error) *error = self.lastSaveError ?: MDText(@"error.save");
     NSArray *saved = [self preferencesForProfile:profileID][@"ratings"];
     if (ok && clean[@"ratings"] && ![saved isEqualToArray:clean[@"ratings"]]) {

@@ -66,6 +66,9 @@
 
 @end
 
+static const NSInteger MDPageLimit = 24;
+static const NSInteger MDResultWindow = 10000;
+
 @interface SectionTitle : UICollectionReusableView
 @property (strong, nonatomic) UILabel *label;
 @end
@@ -87,6 +90,25 @@
 }
 @end
 
+@interface LoadingFooter : UICollectionReusableView
+@property (strong, nonatomic) UIActivityIndicatorView *spinner;
+@end
+
+@implementation LoadingFooter
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
+        [self addSubview:_spinner];
+    }
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.spinner.center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+}
+@end
+
 @interface SearchViewController () <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout, UISearchBarDelegate, FilterSheetDelegate>
 @property (strong, nonatomic) UISearchBar *searchBar;
 @property (strong, nonatomic) UIButton *filterButton;
@@ -95,8 +117,16 @@
 @property (strong, nonatomic) NSMutableArray *popular;
 @property (strong, nonatomic) NSMutableArray *latest;
 @property (strong, nonatomic) NSMutableArray *results;
-@property (nonatomic) BOOL loading;
 @property (nonatomic) NSInteger generation;
+@property (nonatomic) BOOL loadingPopular;
+@property (nonatomic) BOOL loadingLatest;
+@property (nonatomic) BOOL loadingResults;
+@property (nonatomic) BOOL morePopular;
+@property (nonatomic) BOOL moreLatest;
+@property (nonatomic) BOOL moreResults;
+@property (nonatomic) NSInteger totalPopular;
+@property (nonatomic) NSInteger totalLatest;
+@property (nonatomic) NSInteger totalResults;
 @end
 
 @implementation SearchViewController
@@ -109,6 +139,9 @@
         _popular = [NSMutableArray array];
         _latest = [NSMutableArray array];
         _results = [NSMutableArray array];
+        _morePopular = YES;
+        _moreLatest = YES;
+        _moreResults = YES;
     }
     return self;
 }
@@ -150,6 +183,7 @@
     self.collectionView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     [self.collectionView registerClass:[CoverCell class] forCellWithReuseIdentifier:@"cover"];
     [self.collectionView registerClass:[SectionTitle class] forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"header"];
+    [self.collectionView registerClass:[LoadingFooter class] forSupplementaryViewOfKind:UICollectionElementKindSectionFooter withReuseIdentifier:@"footer"];
     [self.view addSubview:self.collectionView];
 
     self.statusLabel = [[UILabel alloc] init];
@@ -183,7 +217,7 @@
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     if (self.presentedViewController) return;
-    if (self.browsing && self.popular.count == 0 && self.latest.count == 0 && !self.loading) [self reloadContent];
+    if (self.browsing && self.popular.count == 0 && self.latest.count == 0 && !self.loadingPopular && !self.loadingLatest) [self reloadContent];
 }
 
 - (void)switchProfile {
@@ -228,38 +262,113 @@
         return;
     }
     self.generation += 1;
-    NSInteger generation = self.generation;
-    self.loading = YES;
+    [self.results removeAllObjects];
+    [self.popular removeAllObjects];
+    [self.latest removeAllObjects];
+    self.morePopular = YES;
+    self.moreLatest = YES;
+    self.moreResults = YES;
+    self.loadingPopular = NO;
+    self.loadingLatest = NO;
+    self.loadingResults = NO;
+    self.totalPopular = 0;
+    self.totalLatest = 0;
+    self.totalResults = 0;
     [self showMessage:MDText(@"common.loading")];
+    [self.collectionView reloadData];
     if (self.browsing) {
-        [self.results removeAllObjects];
-        [self loadOrder:@"popular" into:self.popular generation:generation];
-        [self loadOrder:@"latest" into:self.latest generation:generation];
+        [self loadMorePopular];
+        [self loadMoreLatest];
     } else {
-        [self.popular removeAllObjects];
-        [self.latest removeAllObjects];
-        [self loadOrder:nil into:self.results generation:generation];
+        [self loadMoreResults];
     }
 }
 
-- (void)loadOrder:(NSString *)order into:(NSMutableArray *)bucket generation:(NSInteger)generation {
+- (NSInteger)appendItems:(NSArray *)rows into:(NSMutableArray *)bucket {
+    NSMutableSet *seen = [NSMutableSet set];
+    for (id item in bucket) {
+        if (![item isKindOfClass:[NSDictionary class]]) continue;
+        NSString *identifier = MDString(((NSDictionary *)item)[@"id"]);
+        if (identifier.length) [seen addObject:identifier];
+    }
+    NSInteger added = 0;
+    for (id item in rows) {
+        if (![item isKindOfClass:[NSDictionary class]]) continue;
+        NSString *identifier = MDString(((NSDictionary *)item)[@"id"]);
+        if (identifier.length && [seen containsObject:identifier]) continue;
+        if (identifier.length) [seen addObject:identifier];
+        [bucket addObject:item];
+        added += 1;
+    }
+    return added;
+}
+
+- (void)loadList:(NSString *)order
+          bucket:(NSMutableArray *)bucket
+         loading:(BOOL *)loading
+            more:(BOOL *)more
+           total:(NSInteger *)total
+      generation:(NSInteger)generation {
+    if (*loading || !*more) return;
+    if (bucket.count >= MDResultWindow) {
+        *more = NO;
+        return;
+    }
+    NSInteger offset = bucket.count;
+    NSInteger limit = MDPageLimit;
+    if (offset + limit > MDResultWindow) limit = MDResultWindow - offset;
+    if (limit < 1) {
+        *more = NO;
+        return;
+    }
+    *loading = YES;
+    if (bucket.count > 0) [self.collectionView reloadData];
     NSString *query = self.browsing ? @"" : (self.searchBar.text ?: @"");
-    [[APIClient sharedClient] searchQuery:query offset:0 limit:24 order:order completion:^(NSDictionary *result, NSError *error) {
+    [[APIClient sharedClient] searchQuery:query offset:offset limit:limit order:order completion:^(NSDictionary *result, NSError *error) {
         if (generation != self.generation) return;
-        self.loading = NO;
+        *loading = NO;
         if (error) {
-            [self showMessage:error.localizedDescription];
-            if (error.code != 401) MDPresentError(self, error.localizedDescription);
+            if (bucket.count == 0) {
+                [self showMessage:error.localizedDescription];
+                if (error.code != 401) MDPresentError(self, error.localizedDescription);
+            }
             [self.collectionView reloadData];
             return;
         }
         NSArray *rows = [result[@"items"] isKindOfClass:[NSArray class]] ? result[@"items"] : @[];
-        [bucket removeAllObjects];
-        [bucket addObjectsFromArray:rows];
+        NSInteger added = [self appendItems:rows into:bucket];
+        *total = MDInt(result[@"total"]);
+        if (*total < 0) *total = 0;
+        BOOL hitWindow = bucket.count >= MDResultWindow;
+        *more = !hitWindow && added > 0 && (*total <= 0 || bucket.count < *total);
+        BOOL stillLoading = self.loadingPopular || self.loadingLatest || self.loadingResults;
         BOOL empty = self.browsing ? (self.popular.count + self.latest.count == 0) : (self.results.count == 0);
-        [self showMessage:empty ? MDText(@"search.none") : @""];
+        if (!stillLoading) [self showMessage:empty ? MDText(@"search.none") : @""];
         [self.collectionView reloadData];
     }];
+}
+
+- (void)loadMorePopular {
+    [self loadList:@"popular" bucket:self.popular loading:&_loadingPopular more:&_morePopular total:&_totalPopular generation:self.generation];
+}
+
+- (void)loadMoreLatest {
+    [self loadList:@"latest" bucket:self.latest loading:&_loadingLatest more:&_moreLatest total:&_totalLatest generation:self.generation];
+}
+
+- (void)loadMoreResults {
+    NSString *order = [[APIClient sharedClient] searchOrder];
+    [self loadList:order.length ? order : nil bucket:self.results loading:&_loadingResults more:&_moreResults total:&_totalResults generation:self.generation];
+}
+
+- (BOOL)loadingForSection:(NSInteger)section {
+    if (!self.browsing) return self.loadingResults;
+    return section == 0 ? self.loadingPopular : self.loadingLatest;
+}
+
+- (NSInteger)countForSection:(NSInteger)section {
+    if (!self.browsing) return self.results.count;
+    return section == 0 ? self.popular.count : self.latest.count;
 }
 
 - (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)collectionView {
@@ -272,10 +381,31 @@
 }
 
 - (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
+    if ([kind isEqualToString:UICollectionElementKindSectionFooter]) {
+        LoadingFooter *footer = [collectionView dequeueReusableSupplementaryViewOfKind:kind withReuseIdentifier:@"footer" forIndexPath:indexPath];
+        if ([self loadingForSection:indexPath.section] && [self countForSection:indexPath.section] > 0) [footer.spinner startAnimating];
+        else [footer.spinner stopAnimating];
+        return footer;
+    }
     SectionTitle *header = [collectionView dequeueReusableSupplementaryViewOfKind:kind withReuseIdentifier:@"header" forIndexPath:indexPath];
     if (!self.browsing) header.label.text = MDText(@"search.results");
     else header.label.text = indexPath.section == 0 ? MDText(@"search.popular") : MDText(@"search.updated");
     return header;
+}
+
+- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout referenceSizeForFooterInSection:(NSInteger)section {
+    if ([self loadingForSection:section] && [self countForSection:section] > 0) {
+        return CGSizeMake(collectionView.bounds.size.width, 44);
+    }
+    return CGSizeZero;
+}
+
+- (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
+    NSInteger count = [self countForSection:indexPath.section];
+    if (count == 0 || indexPath.item < count - 6) return;
+    if (!self.browsing) [self loadMoreResults];
+    else if (indexPath.section == 0) [self loadMorePopular];
+    else [self loadMoreLatest];
 }
 
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {

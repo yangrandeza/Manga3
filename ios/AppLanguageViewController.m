@@ -42,6 +42,7 @@
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     NSString *code = @[@"auto", @"pt-BR", @"en"][indexPath.row];
     [[LibraryStore sharedStore] setAppLanguageSetting:code];
+    [tableView reloadData];
 }
 
 @end

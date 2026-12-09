@@ -380,8 +380,9 @@
     self.nightOverlay.userInteractionEnabled = NO;
     [self.view addSubview:self.nightOverlay];
     if (MDBool([[LibraryStore sharedStore] preferencesForProfile:nil][@"night"])) self.nightOverlay.alpha = 0.45;
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(imageQualityDidChange) name:MDImageQualityDidChangeNotification object:nil];
     [self.view bringSubviewToFront:self.bottomBar];
-    if ([[LibraryStore sharedStore] isChapterComplete:self.chapterID]) {
+    if ([[LibraryStore sharedStore] useDownloadedChapter:self.chapterID]) {
         NSInteger count = 0;
         while ([[NSFileManager defaultManager] fileExistsAtPath:[[LibraryStore sharedStore] fileForChapter:self.chapterID page:count]]) {
             [self.paths addObject:[[LibraryStore sharedStore] fileForChapter:self.chapterID page:count]];
@@ -392,6 +393,21 @@
     } else {
         [self loadRemotePages];
     }
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self.chromeTimer invalidate];
+}
+
+- (void)imageQualityDidChange {
+    [[ImageLoader sharedLoader] purgePages];
+    if ([[LibraryStore sharedStore] useDownloadedChapter:self.chapterID]) return;
+    [self.paths removeAllObjects];
+    [self.heights removeAllObjects];
+    self.messageLabel.hidden = YES;
+    [self.indicator startAnimating];
+    [self loadRemotePages];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -762,8 +778,17 @@
         [button addTarget:self action:@selector(pickToolMode:) forControlEvents:UIControlEventTouchUpInside];
         [tools.view addSubview:button];
     }
+    UIButton *quality = [UIButton buttonWithType:UIButtonTypeSystem];
+    quality.frame = CGRectMake(20, 270, width - 40, 36);
+    quality.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    NSString *currentQuality = [[LibraryStore sharedStore] imageQuality];
+    NSString *qualityName = [currentQuality isEqualToString:@"data"] ? MDText(@"settings.high") : MDText(@"settings.saver");
+    [quality setTitle:[NSString stringWithFormat:@"%@: %@", MDText(@"settings.quality"), qualityName] forState:UIControlStateNormal];
+    [quality setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [quality addTarget:self action:@selector(toggleImageQuality) forControlEvents:UIControlEventTouchUpInside];
+    [tools.view addSubview:quality];
     UIButton *spread = [UIButton buttonWithType:UIButtonTypeSystem];
-    spread.frame = CGRectMake(20, 270, width - 40, 36);
+    spread.frame = CGRectMake(20, 314, width - 40, 36);
     spread.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     [spread setTitle:(self.spread ? MDText(@"reader.spreadOn") : MDText(@"reader.spreadOff")) forState:UIControlStateNormal];
     [spread setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
@@ -778,6 +803,13 @@
 }
 
 - (void)closeTools { [self dismissViewControllerAnimated:YES completion:nil]; }
+
+- (void)toggleImageQuality {
+    NSString *next = [[[LibraryStore sharedStore] imageQuality] isEqualToString:@"data"] ? @"saver" : @"data";
+    [[LibraryStore sharedStore] updatePreferences:@{@"quality": next}];
+    [[ImageLoader sharedLoader] purgePages];
+    [self closeTools];
+}
 
 - (void)pickToolMode:(UIButton *)button {
     NSArray *modes = @[@"rtl", @"ltr", @"vertical"];

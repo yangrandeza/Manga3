@@ -101,6 +101,10 @@ static UIImage *MDDecodedImage(NSData *data, size_t maxSide) {
     [self.pageCache removeAllObjects];
 }
 
+- (void)purgePages {
+    [self.pageCache removeAllObjects];
+}
+
 - (NSURLSessionTask *)loadPath:(NSString *)path
                           page:(BOOL)page
                     completion:(void (^)(UIImage *image))completion {

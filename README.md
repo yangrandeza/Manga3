@@ -4,7 +4,7 @@
 
 **Source:** [github.com/yangrandeza/Manga3](https://github.com/yangrandeza/Manga3) · **Releases:** [github.com/yangrandeza/Manga3/releases](https://github.com/yangrandeza/Manga3/releases)
 
-An unofficial manga reader for a jailbroken **iPad 3** (iOS 9.3.5, 32-bit), and the small server that makes it possible. Manga3 was formerly called MangaDex3. Version 2.3.0 replaces that older package and, on first launch, moves its library, progress, and downloads into this app.
+An unofficial manga reader for a jailbroken **iPad 3** (iOS 9.3.5, 32-bit), and the small server that makes it possible. Manga3 was formerly called MangaDex3. Version 2.3.0 and later replace that older package and, on first launch, moves its library, progress, and downloads into this app.
 
 The iPad 3 did not get a new life from Apple. This project tries to give it one. yangrandeza built the app and the server from scratch, for his own iPad, and released them under the MIT license.
 
@@ -22,7 +22,7 @@ Screenshots of the iPad app will be added here. The same screens exist in Brazil
 
 ## Features
 
-Version 2.3.0. The app UI is Brazilian Portuguese and English.
+Version 2.4.0. The app UI is Brazilian Portuguese and English.
 
 - Profiles, like a profile picker. The first one is named Perfil 1. A short setup covers name, color, languages, content filter, reading direction, an optional 4-digit PIN, and "only on this iPad".
 - Per-profile chapter languages, with Brazilian Portuguese first and an order you can change. The server uses that list.
@@ -35,6 +35,8 @@ Version 2.3.0. The app UI is Brazilian Portuguese and English.
 - Offline downloads. Wi-Fi can fetch the next unread chapters of manga you are reading. A chapter file is deleted from disk only when no profile still needs it. Progress is saved on the iPad and can sync later.
 - Optional sync of a profile that is not "only on this iPad": library, progress, settings, and the content filter.
 - App language under More: Automatic (follows the iPad), Portuguese (Brazil), or English. That is separate from the chapter languages on the profile.
+- Search, filters, Popular, Updated, and chapter lists keep loading as you scroll.
+- Page quality, under More and in the reader: Saver or High. High uses the original pages.
 
 ## Requirements
 
@@ -44,7 +46,7 @@ Version 2.3.0. The app UI is Brazilian Portuguese and English.
 
 ## Quick start
 
-The server is the published Docker image [`ghcr.io/yangrandeza/manga3-server`](https://github.com/yangrandeza/Manga3/pkgs/container/manga3-server), tagged `2.3.0` and `latest`. The quick start only pulls that image.
+The server is the published Docker image [`ghcr.io/yangrandeza/manga3-server`](https://github.com/yangrandeza/Manga3/pkgs/container/manga3-server), tagged `2.4.0` and `latest`. The quick start only pulls that image.
 
 1. Copy the example environment file and set a password of at least 8 characters.
 
@@ -66,7 +68,7 @@ The server exits immediately if `APP_PASSWORD` is missing or shorter than 8 char
 
 ## Install the app
 
-Download [`com.yangrandeza.manga3_2.3.0_iphoneos-arm.deb`](https://github.com/yangrandeza/Manga3/releases/download/v2.3.0/com.yangrandeza.manga3_2.3.0_iphoneos-arm.deb) from the [v2.3.0 release](https://github.com/yangrandeza/Manga3/releases/tag/v2.3.0). Installing it replaces the old MangaDex3 package. The first launch moves the saved library, progress, and downloads into Manga3.
+Download [`com.yangrandeza.manga3_2.4.0_iphoneos-arm.deb`](https://github.com/yangrandeza/Manga3/releases/download/v2.4.0/com.yangrandeza.manga3_2.4.0_iphoneos-arm.deb) from the [v2.4.0 release](https://github.com/yangrandeza/Manga3/releases/tag/v2.4.0). Installing it replaces the old MangaDex3 package. The first launch moves the saved library, progress, and downloads into Manga3.
 
 1. Copy the `.deb` to the iPad.
 2. Open it in Filza or iFile and install it.

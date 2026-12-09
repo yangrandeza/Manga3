@@ -10,8 +10,11 @@
 @property (copy, nonatomic) NSString *mangaTitle;
 @property (copy, nonatomic) NSString *chapterID;
 @property (strong, nonatomic) NSDictionary *manga;
-@property (strong, nonatomic) NSArray *chapters;
+@property (strong, nonatomic) NSMutableArray *chapters;
 @property (strong, nonatomic) UIView *header;
+@property (nonatomic) BOOL loading;
+@property (nonatomic) BOOL hasMore;
+@property (nonatomic) NSInteger generation;
 @end
 
 @implementation ChapterPickerViewController
@@ -23,6 +26,8 @@
         _mangaTitle = [mangaTitle copy];
         _chapterID = [chapterID copy];
         self.title = MDText(@"detail.chapters");
+        _chapters = [NSMutableArray array];
+        _hasMore = YES;
     }
     return self;
 }
@@ -33,7 +38,8 @@
     self.tableView.backgroundColor = MDBackgroundColor();
     self.tableView.rowHeight = 64;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:MDText(@"common.close") style:UIBarButtonItemStylePlain target:self action:@selector(close)];
-    self.chapters = [[LibraryStore sharedStore] chaptersForManga:self.mangaID];
+    NSArray *cached = [[LibraryStore sharedStore] chaptersForManga:self.mangaID];
+    if (cached.count) [self.chapters addObjectsFromArray:cached];
     [self buildHeader];
     if ([[APIClient sharedClient] hasServer]) {
         [[APIClient sharedClient] fetchManga:self.mangaID completion:^(NSDictionary *manga, NSError *error) {
@@ -42,18 +48,81 @@
                 [self buildHeader];
             }
         }];
-        [[APIClient sharedClient] fetchChaptersForManga:self.mangaID offset:0 order:@"asc" completion:^(NSDictionary *result, NSError *error) {
-            NSArray *rows = [result[@"chapters"] isKindOfClass:[NSArray class]] ? result[@"chapters"] : nil;
-            if (rows.count) {
-                self.chapters = rows;
-                [self.tableView reloadData];
-            } else if (error && self.chapters.count == 0) {
-                self.tableView.backgroundView = [self message:error.localizedDescription];
-            }
-        }];
+        [self loadMoreReset:YES];
     } else if (self.chapters.count == 0) {
         self.tableView.backgroundView = [self message:MDText(@"reader.noList")];
+    } else {
+        self.hasMore = NO;
     }
+}
+
+- (void)loadMoreReset:(BOOL)reset {
+    if (self.loading && !reset) return;
+    if (!reset && !self.hasMore) return;
+    if (!reset && self.chapters.count >= 10000) {
+        self.hasMore = NO;
+        return;
+    }
+    if (reset) {
+        self.generation += 1;
+        [self.chapters removeAllObjects];
+        self.hasMore = YES;
+        [self.tableView reloadData];
+    }
+    NSInteger generation = self.generation;
+    NSInteger offset = self.chapters.count;
+    self.loading = YES;
+    [self updateFooter];
+    if (self.chapters.count == 0) self.tableView.backgroundView = [self message:MDText(@"detail.loadingChapters")];
+    [[APIClient sharedClient] fetchChaptersForManga:self.mangaID offset:offset order:@"asc" completion:^(NSDictionary *result, NSError *error) {
+        if (generation != self.generation) return;
+        self.loading = NO;
+        if (error) {
+            [self updateFooter];
+            if (self.chapters.count == 0) self.tableView.backgroundView = [self message:error.localizedDescription];
+            return;
+        }
+        NSArray *rows = [result[@"chapters"] isKindOfClass:[NSArray class]] ? result[@"chapters"] : @[];
+        NSInteger added = [self appendChapters:rows];
+        if (self.chapters.count) [[LibraryStore sharedStore] rememberChapters:self.chapters forManga:self.mangaID];
+        NSInteger total = MDInt(result[@"total"]);
+        self.hasMore = added > 0 && self.chapters.count < 10000 && (total <= 0 || self.chapters.count < total);
+        [self updateFooter];
+        [self.tableView reloadData];
+        if (self.chapters.count == 0) self.tableView.backgroundView = [self message:MDText(@"detail.noChapters")];
+        else self.tableView.backgroundView = nil;
+    }];
+}
+
+- (NSInteger)appendChapters:(NSArray *)rows {
+    NSMutableSet *seen = [NSMutableSet set];
+    for (id chapter in self.chapters) {
+        NSString *identifier = MDString([chapter isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)chapter)[@"id"] : nil);
+        if (identifier.length) [seen addObject:identifier];
+    }
+    NSInteger added = 0;
+    for (id chapter in rows) {
+        if (![chapter isKindOfClass:[NSDictionary class]]) continue;
+        NSString *identifier = MDString(((NSDictionary *)chapter)[@"id"]);
+        if (identifier.length && [seen containsObject:identifier]) continue;
+        if (identifier.length) [seen addObject:identifier];
+        [self.chapters addObject:chapter];
+        added += 1;
+    }
+    return added;
+}
+
+- (void)updateFooter {
+    if (!(self.loading && self.chapters.count > 0)) {
+        self.tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectZero];
+        return;
+    }
+    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 44)];
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
+    spinner.center = CGPointMake(CGRectGetMidX(footer.bounds), 22);
+    [spinner startAnimating];
+    [footer addSubview:spinner];
+    self.tableView.tableFooterView = footer;
 }
 
 - (UILabel *)message:(NSString *)text {
@@ -136,6 +205,10 @@
     cell.tintColor = [UIColor blackColor];
     cell.backgroundColor = current ? [UIColor colorWithWhite:0.93 alpha:1] : MDCardColor();
     return cell;
+}
+
+- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (self.chapters.count > 0 && indexPath.row >= (NSInteger)self.chapters.count - 4) [self loadMoreReset:NO];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

@@ -4,6 +4,7 @@ extern NSString * const MDAppLanguageDidChangeNotification;
 extern NSString * const MDProfileDidChangeNotification;
 extern NSString * const MDLibraryDidChangeNotification;
 extern NSString * const MDDownloadDidChangeNotification;
+extern NSString * const MDImageQualityDidChangeNotification;
 
 @interface LibraryStore : NSObject
 
@@ -39,6 +40,7 @@ extern NSString * const MDDownloadDidChangeNotification;
 
 - (NSString *)fileForChapter:(NSString *)chapterID page:(NSInteger)index;
 - (BOOL)isChapterComplete:(NSString *)chapterID;
+- (BOOL)useDownloadedChapter:(NSString *)chapterID;
 - (BOOL)profileHasChapter:(NSString *)chapterID;
 - (void)notePageFileForChapter:(NSString *)chapterID mangaID:(NSString *)mangaID title:(NSString *)title pageCount:(NSInteger)pageCount profile:(NSString *)profileID;
 - (void)finishChapter:(NSString *)chapterID forProfile:(NSString *)profileID;

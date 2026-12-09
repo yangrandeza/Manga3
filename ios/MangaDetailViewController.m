@@ -257,6 +257,10 @@ static NSString *MDChapterDetail(NSDictionary *chapter) {
 - (void)loadChaptersReset:(BOOL)reset {
     if (self.loadingChapters && !reset) return;
     if (!reset && !self.hasMore) return;
+    if (!reset && self.chapters.count >= 10000) {
+        self.hasMore = NO;
+        return;
+    }
     if (reset) {
         self.chapterGeneration += 1;
         [self.chapters removeAllObjects];
@@ -266,25 +270,62 @@ static NSString *MDChapterDetail(NSDictionary *chapter) {
     NSInteger generation = self.chapterGeneration;
     NSInteger offset = self.chapters.count;
     self.loadingChapters = YES;
-    [self updateEmptyState:MDText(@"detail.loadingChapters")];
+    [self updateChapterFooter];
+    if (self.chapters.count == 0) [self updateEmptyState:MDText(@"detail.loadingChapters")];
     [[APIClient sharedClient] fetchChaptersForManga:self.mangaID offset:offset order:self.order completion:^(NSDictionary *result, NSError *error) {
         if (generation != self.chapterGeneration) return;
         self.loadingChapters = NO;
         [self.refreshControl endRefreshing];
         if (error) {
-            [self updateEmptyState:error.localizedDescription];
-            if (error.code != 401) MDPresentError(self, error.localizedDescription);
+            [self updateChapterFooter];
+            if (self.chapters.count == 0) {
+                [self updateEmptyState:error.localizedDescription];
+                if (error.code != 401) MDPresentError(self, error.localizedDescription);
+            }
             return;
         }
         NSArray *rows = [result[@"chapters"] isKindOfClass:[NSArray class]] ? result[@"chapters"] : @[];
-        [self.chapters addObjectsFromArray:rows];
+        NSInteger added = [self appendChapters:rows];
         [[LibraryStore sharedStore] rememberChapters:self.chapters forManga:self.mangaID];
         NSInteger total = MDInt(result[@"total"]);
-        self.hasMore = self.chapters.count < total && rows.count > 0;
+        self.hasMore = added > 0 && self.chapters.count < 10000 && (total <= 0 || self.chapters.count < total);
+        [self updateChapterFooter];
         [self.tableView reloadData];
         [self updateToolbar];
         [self updateEmptyState:self.chapters.count ? @"" : MDText(@"detail.noChapters")];
     }];
+}
+
+- (NSInteger)appendChapters:(NSArray *)rows {
+    NSMutableSet *seen = [NSMutableSet set];
+    for (id chapter in self.chapters) {
+        NSString *identifier = MDString([chapter isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)chapter)[@"id"] : nil);
+        if (identifier.length) [seen addObject:identifier];
+    }
+    NSInteger added = 0;
+    for (id chapter in rows) {
+        if (![chapter isKindOfClass:[NSDictionary class]]) continue;
+        NSString *identifier = MDString(((NSDictionary *)chapter)[@"id"]);
+        if (identifier.length && [seen containsObject:identifier]) continue;
+        if (identifier.length) [seen addObject:identifier];
+        [self.chapters addObject:chapter];
+        added += 1;
+    }
+    return added;
+}
+
+- (void)updateChapterFooter {
+    if (!(self.loadingChapters && self.chapters.count > 0)) {
+        self.tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectZero];
+        return;
+    }
+    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 44)];
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
+    spinner.center = CGPointMake(CGRectGetMidX(footer.bounds), 22);
+    spinner.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    [spinner startAnimating];
+    [footer addSubview:spinner];
+    self.tableView.tableFooterView = footer;
 }
 
 - (void)updateEmptyState:(NSString *)text {

@@ -8,5 +8,6 @@
                           page:(BOOL)page
                     completion:(void (^)(UIImage *image))completion;
 - (void)purge;
+- (void)purgePages;
 
 @end

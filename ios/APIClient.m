@@ -415,6 +415,14 @@ NSString * const MDNeedsCredentialsNotification = @"MDNeedsCredentialsNotificati
     NSArray *languages = [[LibraryStore sharedStore] languageList];
     NSString *langs = languages.count ? [languages componentsJoinedByString:@","] : @"pt-br";
     NSString *sort = order.length ? order : (self.searchOrder ?: @"");
+    if (offset < 0) offset = 0;
+    if (offset >= 10000) {
+        if (completion) completion(@{@"total": @0, @"limit": @0, @"offset": @(offset), @"items": @[]}, nil);
+        return;
+    }
+    if (limit < 1) limit = 24;
+    if (limit > 40) limit = 40;
+    if (offset + limit > 10000) limit = 10000 - offset;
     NSMutableString *path = [NSMutableString stringWithFormat:@"/v1/manga?limit=%ld&offset=%ld&lang=%@&langs=%@&order=%@&%@",
                              (long)limit, (long)offset, [self encode:self.language], [self encode:langs], [self encode:sort], [self profileFilterQuery]];
     if (query.length) {
@@ -445,11 +453,15 @@ NSString * const MDNeedsCredentialsNotification = @"MDNeedsCredentialsNotificati
     NSString *safeOrder = [order isEqualToString:@"desc"] ? @"desc" : @"asc";
     NSArray *languages = [[LibraryStore sharedStore] languageList];
     NSString *langs = languages.count ? [languages componentsJoinedByString:@","] : self.language;
-    NSString *quality = [[LibraryStore sharedStore] imageQuality];
-    if (!quality.length) quality = @"saver";
-    NSString *path = [NSString stringWithFormat:@"/v1/manga/%@/chapters?lang=%@&langs=%@&limit=40&offset=%ld&order=%@&%@",
-                      [self encode:mangaID], [self encode:self.language], [self encode:langs], (long)offset, safeOrder, [self profileFilterQuery]];
-    (void)quality;
+    if (offset < 0) offset = 0;
+    NSInteger limit = 40;
+    if (offset >= 10000) {
+        if (completion) completion(@{@"total": @0, @"limit": @0, @"offset": @(offset), @"order": safeOrder, @"chapters": @[]}, nil);
+        return;
+    }
+    if (offset + limit > 10000) limit = 10000 - offset;
+    NSString *path = [NSString stringWithFormat:@"/v1/manga/%@/chapters?lang=%@&langs=%@&limit=%ld&offset=%ld&order=%@&%@",
+                      [self encode:mangaID], [self encode:self.language], [self encode:langs], (long)limit, (long)offset, safeOrder, [self profileFilterQuery]];
     [self getJSONPath:path completion:^(id object, NSError *error) {
         if (completion) completion([object isKindOfClass:[NSDictionary class]] ? object : nil, error);
     }];

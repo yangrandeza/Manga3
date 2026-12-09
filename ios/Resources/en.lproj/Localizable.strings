@@ -180,6 +180,7 @@
 "settings.mangaLanguages" = "Chapter languages";
 "settings.quality" = "Page quality";
 "settings.qualityTitle" = "Quality";
+"settings.qualityHint" = "Saver uses the smaller pages. High asks for the original pages. Open a chapter again to see the change.";
 "settings.saver" = "Saver";
 "settings.high" = "High";
 "settings.spread" = "Double page in landscape";

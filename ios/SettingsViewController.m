@@ -10,6 +10,7 @@
 #import "ProfileEditViewController.h"
 #import "ProfilePickerViewController.h"
 #import "TagFilterViewController.h"
+#import "ImageLoader.h"
 
 @interface SettingsViewController () <UITextFieldDelegate, TagFilterDelegate>
 @property (strong, nonatomic) UITextField *urlField;
@@ -298,11 +299,20 @@
     else if (indexPath.section == 0 && indexPath.row == 5) [self deleteCurrentProfile];
     else if (indexPath.section == 1 && indexPath.row == 2) [self save];
     else if (indexPath.section == 1 && indexPath.row == 3) [self testConnection];
-    else if (indexPath.section == 2 && indexPath.row == 0) [self chooseMode];
+    else if (indexPath.section == 2 && indexPath.row == 0) {
+        [self chooseMode:indexPath];
+        return;
+    }
     else if (indexPath.section == 2 && indexPath.row == 1) [self.navigationController pushViewController:[[LanguageSettingsViewController alloc] init] animated:YES];
-    else if (indexPath.section == 2 && indexPath.row == 2) [self chooseQuality];
+    else if (indexPath.section == 2 && indexPath.row == 2) {
+        [self chooseQuality:indexPath];
+        return;
+    }
     else if (indexPath.section == 2 && indexPath.row == 4) [self definePIN];
-    else if (indexPath.section == 3 && indexPath.row == 0) [self chooseAutoDownload];
+    else if (indexPath.section == 3 && indexPath.row == 0) {
+        [self chooseAutoDownload:indexPath];
+        return;
+    }
     else if (indexPath.section == 3 && indexPath.row == 2) [self wipeProfileDownloads];
     else if (indexPath.section == 5 && indexPath.row == 1) [self syncNow];
     [self reload];
@@ -352,7 +362,14 @@
     }];
 }
 
-- (void)chooseMode {
+- (void)anchorAlert:(UIAlertController *)alert at:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:indexPath];
+    UIPopoverPresentationController *popover = alert.popoverPresentationController;
+    popover.sourceView = cell ?: self.view;
+    popover.sourceRect = cell ? cell.bounds : CGRectMake(CGRectGetMidX(self.view.bounds) - 1, CGRectGetMidY(self.view.bounds) - 1, 2, 2);
+}
+
+- (void)chooseMode:(NSIndexPath *)indexPath {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:MDText(@"settings.readingMode") message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     NSArray *titles = @[MDText(@"mode.manga"), MDText(@"mode.western"), MDText(@"mode.vertical")];
     NSArray *modes = @[@"rtl", @"ltr", @"vertical"];
@@ -363,26 +380,32 @@
         }]];
     }
     [alert addAction:[UIAlertAction actionWithTitle:MDText(@"common.cancel") style:UIAlertActionStyleCancel handler:nil]];
-    alert.popoverPresentationController.sourceView = self.view;
+    [self anchorAlert:alert at:indexPath];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)chooseQuality {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:MDText(@"settings.qualityTitle") message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [alert addAction:[UIAlertAction actionWithTitle:MDText(@"settings.saver") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+- (void)chooseQuality:(NSIndexPath *)indexPath {
+    NSString *current = [[LibraryStore sharedStore] imageQuality];
+    if (![current isEqualToString:@"data"]) current = @"saver";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:MDText(@"settings.qualityTitle") message:MDText(@"settings.qualityHint") preferredStyle:UIAlertControllerStyleActionSheet];
+    NSString *saverTitle = [current isEqualToString:@"saver"] ? [@"✓ " stringByAppendingString:MDText(@"settings.saver")] : MDText(@"settings.saver");
+    NSString *highTitle = [current isEqualToString:@"data"] ? [@"✓ " stringByAppendingString:MDText(@"settings.high")] : MDText(@"settings.high");
+    [alert addAction:[UIAlertAction actionWithTitle:saverTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [[LibraryStore sharedStore] updatePreferences:@{@"quality": @"saver"}];
+        [[ImageLoader sharedLoader] purgePages];
         [self reload];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:MDText(@"settings.high") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:highTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [[LibraryStore sharedStore] updatePreferences:@{@"quality": @"data"}];
+        [[ImageLoader sharedLoader] purgePages];
         [self reload];
     }]];
     [alert addAction:[UIAlertAction actionWithTitle:MDText(@"common.cancel") style:UIAlertActionStyleCancel handler:nil]];
-    alert.popoverPresentationController.sourceView = self.view;
+    [self anchorAlert:alert at:indexPath];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)chooseAutoDownload {
+- (void)chooseAutoDownload:(NSIndexPath *)indexPath {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:MDText(@"settings.autoTitle") message:MDText(@"settings.autoMessage") preferredStyle:UIAlertControllerStyleActionSheet];
     for (NSNumber *count in @[@0, @3, @5, @10]) {
         NSString *title = count.integerValue ? [NSString stringWithFormat:MDText(@"settings.unreadCount"), (long)count.integerValue] : MDText(@"common.off2");
@@ -392,7 +415,7 @@
         }]];
     }
     [alert addAction:[UIAlertAction actionWithTitle:MDText(@"common.cancel") style:UIAlertActionStyleCancel handler:nil]];
-    alert.popoverPresentationController.sourceView = self.view;
+    [self anchorAlert:alert at:indexPath];
     [self presentViewController:alert animated:YES completion:nil];
 }
 

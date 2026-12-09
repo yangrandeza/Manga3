@@ -2,6 +2,14 @@
 
 Notable changes to Manga3 (formerly MangaDex3). Version numbers follow the iPad package.
 
+## 2.4.0
+
+- Search, filters, Popular, and Updated load the next page when you reach the bottom, up to MangaDex's 10,000 result window.
+- Chapter lists do the same, in the manga screen and in the reader's chapter list.
+- Page quality opens from More and from the reader. High uses the original pages; Saver uses the smaller ones. A chapter that is already open loads again. A download made at the other quality is left on disk and is not shown while you are online.
+- The app-language checkmark updates when you pick Automatic, Portuguese, or English.
+- A later page that fails to load no longer covers the titles you already have.
+
 ## 2.3.0
 
 - The package id is `com.yangrandeza.manga3`. Version 2.3.0 replaces the old MangaDex3 package. The first launch moves Application Support data into Manga3.

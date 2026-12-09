@@ -12,7 +12,7 @@ PROXY_TOKEN = os.environ.get("PROXY_TOKEN", "").strip()
 PASSWORD = APP_PASSWORD or PROXY_TOKEN
 USER_AGENT = os.environ.get(
     "MANGADEX_USER_AGENT",
-    "Manga3/2.3.0 (unofficial iOS 9 reader proxy; +https://github.com/yangrandeza/Manga3)",
+    "Manga3/2.4.0 (unofficial iOS 9 reader proxy; +https://github.com/yangrandeza/Manga3)",
 ).strip()
 
 

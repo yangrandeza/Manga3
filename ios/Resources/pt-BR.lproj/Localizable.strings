@@ -180,6 +180,7 @@
 "settings.mangaLanguages" = "Idiomas dos capítulos";
 "settings.quality" = "Qualidade das páginas";
 "settings.qualityTitle" = "Qualidade";
+"settings.qualityHint" = "Econômica usa páginas menores. Alta pede as páginas originais. Abra o capítulo de novo para ver a troca.";
 "settings.saver" = "Econômica";
 "settings.high" = "Alta";
 "settings.spread" = "Página dupla na horizontal";

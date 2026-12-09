@@ -565,7 +565,7 @@ class MangaClient:
             if cached:
                 return cached
             data = await self._download_image(url)
-        side = max_side or self.max_side
+        side = max_side if max_side else self.max_side
         if recompress_image:
             data = await asyncio.to_thread(recompress, data, side, self.jpeg_quality)
         elif not data.startswith(b"\xff\xd8\xff"):

@@ -1,6 +1,6 @@
 Package: com.yangrandeza.manga3
 Name: Manga3
-Version: 2.3.0
+Version: 2.4.0
 Architecture: iphoneos-arm
 Description: Manga3 reader for iPad 3 (iOS 9), through your own proxy. Formerly MangaDex3.
 Maintainer: yangrandeza

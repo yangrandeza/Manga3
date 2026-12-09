@@ -140,3 +140,39 @@ def test_profile_rating_update_is_accepted(monkeypatch):
         listed = client.get("/v1/profiles", headers=AUTH).json()["profiles"]
         match = [item for item in listed if item["id"] == profile]
         assert match and match[0]["deleted"] is True
+
+
+def test_search_respects_the_result_window(monkeypatch):
+    captured = {}
+
+    async def fake_search(self, title, lang, tags, limit, offset, langs, excluded, statuses, demographics, ratings, order_by):
+        captured["limit"] = limit
+        captured["offset"] = offset
+        return {"total": 12000, "limit": limit, "offset": offset, "items": [{"id": "x"}]}
+
+    monkeypatch.setattr(MangaClient, "search", fake_search)
+    with TestClient(app) as client:
+        near = client.get("/v1/manga", params={"offset": 9990, "limit": 40}, headers=AUTH)
+        assert near.status_code == 200
+        assert captured["offset"] == 9990
+        assert captured["limit"] == 10
+        captured.clear()
+        past = client.get("/v1/manga", params={"offset": 10000, "limit": 24}, headers=AUTH)
+        assert past.status_code == 200
+        assert past.json()["items"] == []
+        assert captured == {}
+
+
+def test_high_quality_uses_original_at_home_files():
+    client = MangaClient.__new__(MangaClient)
+    meta = {
+        "baseUrl": "https://uploads.mangadex.org",
+        "hash": "abc",
+        "data": ["full.jpg"],
+        "dataSaver": ["small.jpg"],
+    }
+    assert client.page_url(meta, 0, "data") == "https://uploads.mangadex.org/data/abc/full.jpg"
+    assert client.page_url(meta, 0, "saver") == "https://uploads.mangadex.org/data-saver/abc/small.jpg"
+    listed = client.page_list("chapter", meta, "data")
+    assert listed["quality"] == "data"
+    assert listed["pages"][0]["url"].endswith("quality=data")

@@ -35,6 +35,18 @@ from .mangadex import (
 )
 
 log = logging.getLogger("manga3")
+RESULT_WINDOW = 10000
+
+
+def clamp_page(limit: int, offset: int, cap: int) -> tuple[int, int] | None:
+    """Keep offset+limit inside MangaDex's 10000 result window. None means the window is exhausted."""
+    offset = max(0, offset)
+    limit = max(1, min(cap, limit))
+    if offset >= RESULT_WINDOW:
+        return None
+    if offset + limit > RESULT_WINDOW:
+        limit = RESULT_WINDOW - offset
+    return limit, offset
 
 
 def password_ok(presented: str | None) -> bool:
@@ -243,7 +255,7 @@ async def root():
     return {
         "service": "manga3-proxy",
         "health": "/health",
-        "version": "2.3.0",
+        "version": "2.4.0",
         "auth": bool(PASSWORD),
         "userAgentSet": bool(USER_AGENT),
     }
@@ -272,11 +284,13 @@ async def search_manga(
     offset: int = 0,
 ):
     language = normalize_lang(lang)
-    limit = max(1, min(40, limit))
-    offset = max(0, offset)
+    window = clamp_page(limit, offset, 40)
     title = title.strip()[:200]
     if order not in {"", "popular", "latest", "rating", "title", "relevance"}:
         raise HTTPException(status_code=400, detail="invalid_sort")
+    if window is None:
+        return {"total": 0, "limit": 0, "offset": offset, "items": []}
+    limit, offset = window
     chosen, blocked = enforced_filter(request, profile, ratings, excluded)
     return await client_of(request).search(
         title,
@@ -317,8 +331,10 @@ async def manga_chapters(
     language = normalize_lang(lang)
     if order not in {"asc", "desc"}:
         raise HTTPException(status_code=400, detail="invalid_order")
-    limit = max(1, min(100, limit))
-    offset = max(0, offset)
+    window = clamp_page(limit, offset, 100)
+    if window is None:
+        return {"total": 0, "limit": 0, "offset": offset, "order": order, "chapters": []}
+    limit, offset = window
     chosen, _blocked = enforced_filter(request, profile, ratings, "")
     return await client_of(request).chapters(
         manga_id,
@@ -360,8 +376,12 @@ async def chapter_pages(chapter_id: str, request: Request, quality: str = "saver
         raise HTTPException(status_code=400, detail="invalid_chapter")
     if quality not in {"saver", "data"}:
         quality = "saver"
-    meta = await client_of(request).athome(chapter_id)
-    return client_of(request).page_list(chapter_id, meta, quality)
+    client = client_of(request)
+    meta = await client.athome(chapter_id)
+    if quality == "data" and not meta.get("data"):
+        await client.invalidate_athome(chapter_id)
+        meta = await client.athome(chapter_id, refresh=True)
+    return client.page_list(chapter_id, meta, quality)
 
 
 @app.get("/v1/cover/{manga_id}/{filename}", dependencies=[Depends(require_password)])
