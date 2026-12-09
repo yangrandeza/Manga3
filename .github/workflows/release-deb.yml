@@ -1,0 +1,56 @@
+name: Attach the iOS package
+
+# The iOS 9.3 SDK cannot be redistributed, so GitHub Actions does not compile
+# the app. This job publishes the .deb already committed under ios/packages/,
+# a source tarball, and SHA256SUMS. See README.md, "Building from source".
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build release assets
+        id: assets
+        run: |
+          set -euo pipefail
+          ver="${GITHUB_REF_NAME#v}"
+          deb="ios/packages/com.yangrandeza.manga3_${ver}_iphoneos-arm.deb"
+          notes="RELEASE_NOTES_${GITHUB_REF_NAME}.md"
+          src="Manga3-${ver}.tar.gz"
+          test -f "$deb"
+          test -f "$notes"
+          git archive --format=tar.gz --prefix="Manga3-${ver}/" -o "$src" HEAD
+          {
+            sha256sum "$deb"
+            sha256sum "$src"
+          } | sed -E 's#  .*/#  #' > SHA256SUMS
+          cat SHA256SUMS
+          {
+            echo "deb=${deb}"
+            echo "src=${src}"
+            echo "notes=${notes}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Publish the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Manga3 ${{ github.ref_name }}
+          body_path: ${{ steps.assets.outputs.notes }}
+          files: |
+            ${{ steps.assets.outputs.deb }}
+            ${{ steps.assets.outputs.src }}
+            SHA256SUMS
+          fail_on_unmatched_files: true
+          generate_release_notes: false
+          draft: false
+          prerelease: false
+          make_latest: true
+          overwrite_files: true

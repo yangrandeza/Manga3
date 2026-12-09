@@ -1,0 +1,13 @@
+.DS_Store
+.env
+**/.env
+**/.venv
+**/__pycache__/
+**/*.pyc
+.pytest_cache
+.theos/
+ios/.theos/
+ios/obj/
+ios/packages/.theos
+*.log
+data/

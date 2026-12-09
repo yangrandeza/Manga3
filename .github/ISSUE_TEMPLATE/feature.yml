@@ -1,0 +1,17 @@
+name: Feature
+description: An idea for the app or the server.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do
+      description: Who it is for, and how you would use it on the iPad 3.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Anything that matters for iOS 9, armv7, or 1 GB of RAM.

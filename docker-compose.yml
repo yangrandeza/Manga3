@@ -1,0 +1,39 @@
+# Manga3 server. Formerly MangaDex3.
+# Quick start from this directory:
+#   cp .env.example .env
+#   # edit APP_PASSWORD (8 or more characters)
+#   docker compose up -d
+#
+# `image` is the published GHCR image. Compose pulls it.
+# To build this repository instead, see README "Building from source",
+# or run `docker compose up -d --build` from backend/.
+
+services:
+  manga3:
+    image: ghcr.io/yangrandeza/manga3-server:latest
+    ports:
+      - "${PORT:-8095}:8095"
+    env_file:
+      - .env
+    environment:
+      PORT: "8095"
+      DATA_DIR: /data
+      CACHE_DIR: /data/cache
+    volumes:
+      - manga3-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  manga3-data:

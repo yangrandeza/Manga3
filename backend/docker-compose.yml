@@ -1,0 +1,37 @@
+services:
+  manga3:
+    build: .
+    image: ghcr.io/yangrandeza/manga3-server:latest
+    ports:
+      - "${PORT:-8095}:${PORT:-8095}"
+    environment:
+      PORT: "${PORT:-8095}"
+      APP_PASSWORD: "${APP_PASSWORD:-}"
+      PROXY_TOKEN: "${PROXY_TOKEN:-}"
+      MANGADEX_USER_AGENT: "${MANGADEX_USER_AGENT:-Manga3/2.3.0 (unofficial iOS 9 reader proxy; +https://github.com/yangrandeza/Manga3)}"
+      DATA_DIR: /data
+      IMAGE_CACHE_MAX_MB: "${IMAGE_CACHE_MAX_MB:-150}"
+      IMAGE_MAX_SIDE: "${IMAGE_MAX_SIDE:-1536}"
+      JPEG_QUALITY: "${JPEG_QUALITY:-72}"
+      ATHOME_FORCE_443: "${ATHOME_FORCE_443:-1}"
+      CONTENT_RATINGS: "${CONTENT_RATINGS:-safe,suggestive,erotica}"
+      CACHE_DIR: /tmp/mangadex3-cache
+    volumes:
+      - manga3-data:/data
+    mem_limit: 512m
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT','8095'), timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  manga3-data:
