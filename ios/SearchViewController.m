@@ -9,11 +9,17 @@
 #import "ProfilePickerViewController.h"
 #import "TagFilterViewController.h"
 
+static const NSInteger MDPageSize = 24;
+static const NSInteger MDResultWindow = 10000;
+
 @interface CoverCell : UICollectionViewCell
 @property (strong, nonatomic) UIImageView *coverView;
 @property (strong, nonatomic) UILabel *titleLabel;
+@property (copy, nonatomic) NSString *coverPath;
+@property (strong, nonatomic) MDImageTicket *coverTicket;
 @property (nonatomic) NSInteger generation;
 - (void)showItem:(NSDictionary *)item;
+- (void)dropCover;
 @end
 
 @implementation CoverCell
@@ -45,29 +51,37 @@
     self.titleLabel.frame = CGRectMake(6, height - 36, width - 12, 32);
 }
 
-- (void)prepareForReuse {
-    [super prepareForReuse];
+- (void)dropCover {
+    [self.coverTicket cancel];
+    self.coverTicket = nil;
+    self.coverPath = nil;
     self.generation += 1;
     self.coverView.image = nil;
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    [self dropCover];
     self.titleLabel.text = nil;
 }
 
 - (void)showItem:(NSDictionary *)item {
     self.titleLabel.text = MDString(item[@"title"]);
     NSString *path = MDString(item[@"cover"]);
+    [self dropCover];
+    self.coverPath = path;
+    if (!path.length) return;
     NSInteger generation = ++self.generation;
     __weak CoverCell *weakSelf = self;
-    [[ImageLoader sharedLoader] loadPath:path page:NO completion:^(UIImage *image) {
+    self.coverTicket = [[ImageLoader sharedLoader] loadCoverPath:path maxPixel:320 completion:^(UIImage *image) {
         CoverCell *cell = weakSelf;
         if (!cell || cell.generation != generation) return;
+        if (![cell.coverPath isEqualToString:path]) return;
         cell.coverView.image = image;
     }];
 }
 
 @end
-
-static const NSInteger MDPageLimit = 24;
-static const NSInteger MDResultWindow = 10000;
 
 @interface SectionTitle : UICollectionReusableView
 @property (strong, nonatomic) UILabel *label;
@@ -90,23 +104,56 @@ static const NSInteger MDResultWindow = 10000;
 }
 @end
 
-@interface LoadingFooter : UICollectionReusableView
+@interface PageBar : UICollectionReusableView
+@property (strong, nonatomic) UIButton *previousButton;
+@property (strong, nonatomic) UIButton *nextButton;
+@property (strong, nonatomic) UILabel *label;
 @property (strong, nonatomic) UIActivityIndicatorView *spinner;
 @end
 
-@implementation LoadingFooter
+@implementation PageBar
+
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        self.backgroundColor = [UIColor whiteColor];
+        UIView *line = [[UIView alloc] init];
+        line.backgroundColor = [UIColor colorWithWhite:0.85 alpha:1];
+        line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        line.frame = CGRectMake(12, 0, frame.size.width - 24, 0.5);
+        [self addSubview:line];
+        _previousButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        _nextButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        for (UIButton *button in @[_previousButton, _nextButton]) {
+            button.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+            [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+            [button setTitleColor:[UIColor colorWithWhite:0.72 alpha:1] forState:UIControlStateDisabled];
+            [self addSubview:button];
+        }
+        _label = [[UILabel alloc] init];
+        _label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        _label.textColor = MDTextColor();
+        _label.textAlignment = NSTextAlignmentCenter;
+        _label.adjustsFontSizeToFitWidth = YES;
+        _label.minimumScaleFactor = 0.75;
+        [self addSubview:_label];
         _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
+        _spinner.hidesWhenStopped = YES;
         [self addSubview:_spinner];
     }
     return self;
 }
+
 - (void)layoutSubviews {
     [super layoutSubviews];
-    self.spinner.center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+    CGFloat width = self.bounds.size.width;
+    CGFloat height = self.bounds.size.height;
+    self.previousButton.frame = CGRectMake(4, 0, 108, height);
+    self.nextButton.frame = CGRectMake(width - 112, 0, 108, height);
+    self.label.frame = CGRectMake(116, 0, width - 232, height);
+    self.spinner.center = CGPointMake(124, height / 2.0);
 }
+
 @end
 
 @interface SearchViewController () <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout, UISearchBarDelegate, FilterSheetDelegate>
@@ -121,12 +168,12 @@ static const NSInteger MDResultWindow = 10000;
 @property (nonatomic) BOOL loadingPopular;
 @property (nonatomic) BOOL loadingLatest;
 @property (nonatomic) BOOL loadingResults;
-@property (nonatomic) BOOL morePopular;
-@property (nonatomic) BOOL moreLatest;
-@property (nonatomic) BOOL moreResults;
-@property (nonatomic) NSInteger totalPopular;
-@property (nonatomic) NSInteger totalLatest;
-@property (nonatomic) NSInteger totalResults;
+@property (nonatomic) NSInteger popularPage;
+@property (nonatomic) NSInteger latestPage;
+@property (nonatomic) NSInteger resultsPage;
+@property (nonatomic) NSInteger popularTotal;
+@property (nonatomic) NSInteger latestTotal;
+@property (nonatomic) NSInteger resultsTotal;
 @end
 
 @implementation SearchViewController
@@ -139,9 +186,9 @@ static const NSInteger MDResultWindow = 10000;
         _popular = [NSMutableArray array];
         _latest = [NSMutableArray array];
         _results = [NSMutableArray array];
-        _morePopular = YES;
-        _moreLatest = YES;
-        _moreResults = YES;
+        _popularPage = 1;
+        _latestPage = 1;
+        _resultsPage = 1;
     }
     return self;
 }
@@ -183,7 +230,7 @@ static const NSInteger MDResultWindow = 10000;
     self.collectionView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     [self.collectionView registerClass:[CoverCell class] forCellWithReuseIdentifier:@"cover"];
     [self.collectionView registerClass:[SectionTitle class] forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"header"];
-    [self.collectionView registerClass:[LoadingFooter class] forSupplementaryViewOfKind:UICollectionElementKindSectionFooter withReuseIdentifier:@"footer"];
+    [self.collectionView registerClass:[PageBar class] forSupplementaryViewOfKind:UICollectionElementKindSectionFooter withReuseIdentifier:@"pager"];
     [self.view addSubview:self.collectionView];
 
     self.statusLabel = [[UILabel alloc] init];
@@ -205,6 +252,14 @@ static const NSInteger MDResultWindow = 10000;
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleDefault; }
+
+- (void)didReceiveMemoryWarning {
+    [super didReceiveMemoryWarning];
+    [[ImageLoader sharedLoader] purge];
+    for (UICollectionViewCell *cell in self.collectionView.visibleCells) {
+        if ([cell isKindOfClass:[CoverCell class]]) [(CoverCell *)cell dropCover];
+    }
+}
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
@@ -255,6 +310,66 @@ static const NSInteger MDResultWindow = 10000;
     self.statusLabel.text = text;
 }
 
+- (NSMutableArray *)bucketForSection:(NSInteger)section browsing:(BOOL)browsing {
+    if (!browsing) return self.results;
+    return section == 0 ? self.popular : self.latest;
+}
+
+- (BOOL)loadingForSection:(NSInteger)section {
+    if (!self.browsing) return self.loadingResults;
+    return section == 0 ? self.loadingPopular : self.loadingLatest;
+}
+
+- (void)setLoading:(BOOL)loading section:(NSInteger)section browsing:(BOOL)browsing {
+    if (!browsing) self.loadingResults = loading;
+    else if (section == 0) self.loadingPopular = loading;
+    else self.loadingLatest = loading;
+}
+
+- (NSInteger)pageForSection:(NSInteger)section {
+    if (!self.browsing) return self.resultsPage;
+    return section == 0 ? self.popularPage : self.latestPage;
+}
+
+- (void)setPage:(NSInteger)page section:(NSInteger)section browsing:(BOOL)browsing {
+    if (page < 1) page = 1;
+    if (!browsing) self.resultsPage = page;
+    else if (section == 0) self.popularPage = page;
+    else self.latestPage = page;
+}
+
+- (NSInteger)totalForSection:(NSInteger)section {
+    if (!self.browsing) return self.resultsTotal;
+    return section == 0 ? self.popularTotal : self.latestTotal;
+}
+
+- (void)setTotal:(NSInteger)total section:(NSInteger)section browsing:(BOOL)browsing {
+    if (total < 0) total = 0;
+    if (!browsing) self.resultsTotal = total;
+    else if (section == 0) self.popularTotal = total;
+    else self.latestTotal = total;
+}
+
+- (NSInteger)pageCountForTotal:(NSInteger)total {
+    if (total < 1) return 1;
+    NSInteger capped = total > MDResultWindow ? MDResultWindow : total;
+    NSInteger pages = (capped + MDPageSize - 1) / MDPageSize;
+    return pages < 1 ? 1 : pages;
+}
+
+- (NSInteger)countForSection:(NSInteger)section {
+    if (!self.browsing) return self.results.count;
+    return section == 0 ? self.popular.count : self.latest.count;
+}
+
+- (BOOL)showsPagerForSection:(NSInteger)section {
+    return [self totalForSection:section] > 0 || [self countForSection:section] > 0;
+}
+
+- (void)scrollGridToTop {
+    [self.collectionView setContentOffset:CGPointZero animated:NO];
+}
+
 - (void)reloadContent {
     self.title = self.browsing ? MDText(@"search.discover") : MDText(@"tab.search");
     if (![[APIClient sharedClient] hasServer]) {
@@ -265,70 +380,61 @@ static const NSInteger MDResultWindow = 10000;
     [self.results removeAllObjects];
     [self.popular removeAllObjects];
     [self.latest removeAllObjects];
-    self.morePopular = YES;
-    self.moreLatest = YES;
-    self.moreResults = YES;
+    self.popularPage = 1;
+    self.latestPage = 1;
+    self.resultsPage = 1;
+    self.popularTotal = 0;
+    self.latestTotal = 0;
+    self.resultsTotal = 0;
     self.loadingPopular = NO;
     self.loadingLatest = NO;
     self.loadingResults = NO;
-    self.totalPopular = 0;
-    self.totalLatest = 0;
-    self.totalResults = 0;
+    [[ImageLoader sharedLoader] purgeCovers];
     [self showMessage:MDText(@"common.loading")];
     [self.collectionView reloadData];
+    [self scrollGridToTop];
     if (self.browsing) {
-        [self loadMorePopular];
-        [self loadMoreLatest];
+        [self loadSection:0 page:1 scrollTop:NO];
+        [self loadSection:1 page:1 scrollTop:NO];
     } else {
-        [self loadMoreResults];
+        [self loadSection:0 page:1 scrollTop:NO];
     }
 }
 
-- (NSInteger)appendItems:(NSArray *)rows into:(NSMutableArray *)bucket {
-    NSMutableSet *seen = [NSMutableSet set];
-    for (id item in bucket) {
-        if (![item isKindOfClass:[NSDictionary class]]) continue;
-        NSString *identifier = MDString(((NSDictionary *)item)[@"id"]);
-        if (identifier.length) [seen addObject:identifier];
-    }
-    NSInteger added = 0;
-    for (id item in rows) {
-        if (![item isKindOfClass:[NSDictionary class]]) continue;
-        NSString *identifier = MDString(((NSDictionary *)item)[@"id"]);
-        if (identifier.length && [seen containsObject:identifier]) continue;
-        if (identifier.length) [seen addObject:identifier];
-        [bucket addObject:item];
-        added += 1;
-    }
-    return added;
-}
-
-- (void)loadList:(NSString *)order
-          bucket:(NSMutableArray *)bucket
-         loading:(BOOL *)loading
-            more:(BOOL *)more
-           total:(NSInteger *)total
-      generation:(NSInteger)generation {
-    if (*loading || !*more) return;
-    if (bucket.count >= MDResultWindow) {
-        *more = NO;
-        return;
-    }
-    NSInteger offset = bucket.count;
-    NSInteger limit = MDPageLimit;
+- (void)loadSection:(NSInteger)section page:(NSInteger)page scrollTop:(BOOL)scrollTop {
+    BOOL browsing = self.browsing;
+    if (!browsing && section != 0) return;
+    if (page < 1) page = 1;
+    if ([self loadingForSection:section] && browsing == self.browsing) return;
+    NSInteger offset = (page - 1) * MDPageSize;
+    if (offset >= MDResultWindow) return;
+    NSInteger limit = MDPageSize;
     if (offset + limit > MDResultWindow) limit = MDResultWindow - offset;
-    if (limit < 1) {
-        *more = NO;
-        return;
-    }
-    *loading = YES;
-    if (bucket.count > 0) [self.collectionView reloadData];
-    NSString *query = self.browsing ? @"" : (self.searchBar.text ?: @"");
-    [[APIClient sharedClient] searchQuery:query offset:offset limit:limit order:order completion:^(NSDictionary *result, NSError *error) {
+    if (limit < 1) return;
+
+    [self setLoading:YES section:section browsing:browsing];
+    [self setPage:page section:section browsing:browsing];
+    NSMutableArray *bucket = [self bucketForSection:section browsing:browsing];
+    [bucket removeAllObjects];
+    [[ImageLoader sharedLoader] purgeCovers];
+    [self.collectionView reloadData];
+    if (scrollTop) [self scrollGridToTop];
+    BOOL anything = self.browsing ? (self.popular.count + self.latest.count > 0) : (self.results.count > 0);
+    if (!anything) [self showMessage:MDText(@"common.loading")];
+
+    NSInteger generation = self.generation;
+    NSString *query = browsing ? @"" : (self.searchBar.text ?: @"");
+    NSString *order = nil;
+    if (browsing) order = section == 0 ? @"popular" : @"latest";
+    else order = [[APIClient sharedClient] searchOrder];
+
+    [[APIClient sharedClient] searchQuery:query offset:offset limit:limit order:order.length ? order : nil completion:^(NSDictionary *result, NSError *error) {
         if (generation != self.generation) return;
-        *loading = NO;
+        if (self.browsing != browsing) return;
+        [self setLoading:NO section:section browsing:browsing];
         if (error) {
-            if (bucket.count == 0) {
+            BOOL empty = browsing ? (self.popular.count + self.latest.count == 0) : (self.results.count == 0);
+            if (empty) {
                 [self showMessage:error.localizedDescription];
                 if (error.code != 401) MDPresentError(self, error.localizedDescription);
             }
@@ -336,39 +442,37 @@ static const NSInteger MDResultWindow = 10000;
             return;
         }
         NSArray *rows = [result[@"items"] isKindOfClass:[NSArray class]] ? result[@"items"] : @[];
-        NSInteger added = [self appendItems:rows into:bucket];
-        *total = MDInt(result[@"total"]);
-        if (*total < 0) *total = 0;
-        BOOL hitWindow = bucket.count >= MDResultWindow;
-        *more = !hitWindow && added > 0 && (*total <= 0 || bucket.count < *total);
+        [bucket removeAllObjects];
+        for (id item in rows) {
+            if ([item isKindOfClass:[NSDictionary class]]) [bucket addObject:item];
+        }
+        NSInteger total = MDInt(result[@"total"]);
+        if (total < 0) total = 0;
+        if (total > MDResultWindow) total = MDResultWindow;
+        [self setTotal:total section:section browsing:browsing];
+        [self setPage:page section:section browsing:browsing];
         BOOL stillLoading = self.loadingPopular || self.loadingLatest || self.loadingResults;
-        BOOL empty = self.browsing ? (self.popular.count + self.latest.count == 0) : (self.results.count == 0);
+        BOOL empty = browsing ? (self.popular.count + self.latest.count == 0) : (self.results.count == 0);
         if (!stillLoading) [self showMessage:empty ? MDText(@"search.none") : @""];
         [self.collectionView reloadData];
+        if (scrollTop) [self scrollGridToTop];
     }];
 }
 
-- (void)loadMorePopular {
-    [self loadList:@"popular" bucket:self.popular loading:&_loadingPopular more:&_morePopular total:&_totalPopular generation:self.generation];
+- (void)goPrevious:(UIButton *)button {
+    NSInteger section = button.tag;
+    NSInteger page = [self pageForSection:section];
+    if (page <= 1 || [self loadingForSection:section]) return;
+    [self loadSection:section page:page - 1 scrollTop:YES];
 }
 
-- (void)loadMoreLatest {
-    [self loadList:@"latest" bucket:self.latest loading:&_loadingLatest more:&_moreLatest total:&_totalLatest generation:self.generation];
-}
-
-- (void)loadMoreResults {
-    NSString *order = [[APIClient sharedClient] searchOrder];
-    [self loadList:order.length ? order : nil bucket:self.results loading:&_loadingResults more:&_moreResults total:&_totalResults generation:self.generation];
-}
-
-- (BOOL)loadingForSection:(NSInteger)section {
-    if (!self.browsing) return self.loadingResults;
-    return section == 0 ? self.loadingPopular : self.loadingLatest;
-}
-
-- (NSInteger)countForSection:(NSInteger)section {
-    if (!self.browsing) return self.results.count;
-    return section == 0 ? self.popular.count : self.latest.count;
+- (void)goNext:(UIButton *)button {
+    NSInteger section = button.tag;
+    if ([self loadingForSection:section]) return;
+    NSInteger page = [self pageForSection:section];
+    NSInteger pages = [self pageCountForTotal:[self totalForSection:section]];
+    if (page >= pages) return;
+    [self loadSection:section page:page + 1 scrollTop:YES];
 }
 
 - (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)collectionView {
@@ -376,14 +480,28 @@ static const NSInteger MDResultWindow = 10000;
 }
 
 - (NSInteger)collectionView:(UICollectionView *)collectionView numberOfItemsInSection:(NSInteger)section {
-    if (!self.browsing) return self.results.count;
-    return section == 0 ? self.popular.count : self.latest.count;
+    return [self countForSection:section];
 }
 
 - (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
     if ([kind isEqualToString:UICollectionElementKindSectionFooter]) {
-        LoadingFooter *footer = [collectionView dequeueReusableSupplementaryViewOfKind:kind withReuseIdentifier:@"footer" forIndexPath:indexPath];
-        if ([self loadingForSection:indexPath.section] && [self countForSection:indexPath.section] > 0) [footer.spinner startAnimating];
+        PageBar *footer = [collectionView dequeueReusableSupplementaryViewOfKind:kind withReuseIdentifier:@"pager" forIndexPath:indexPath];
+        NSInteger page = [self pageForSection:indexPath.section];
+        NSInteger pages = [self pageCountForTotal:[self totalForSection:indexPath.section]];
+        if (page < 1) page = 1;
+        footer.label.text = [NSString stringWithFormat:MDText(@"pager.page"), (long)page, (long)pages];
+        [footer.previousButton setTitle:MDText(@"pager.previous") forState:UIControlStateNormal];
+        [footer.nextButton setTitle:MDText(@"pager.next") forState:UIControlStateNormal];
+        footer.previousButton.tag = indexPath.section;
+        footer.nextButton.tag = indexPath.section;
+        [footer.previousButton removeTarget:self action:@selector(goPrevious:) forControlEvents:UIControlEventTouchUpInside];
+        [footer.nextButton removeTarget:self action:@selector(goNext:) forControlEvents:UIControlEventTouchUpInside];
+        [footer.previousButton addTarget:self action:@selector(goPrevious:) forControlEvents:UIControlEventTouchUpInside];
+        [footer.nextButton addTarget:self action:@selector(goNext:) forControlEvents:UIControlEventTouchUpInside];
+        BOOL loading = [self loadingForSection:indexPath.section];
+        footer.previousButton.enabled = !loading && page > 1;
+        footer.nextButton.enabled = !loading && page < pages;
+        if (loading) [footer.spinner startAnimating];
         else [footer.spinner stopAnimating];
         return footer;
     }
@@ -394,18 +512,8 @@ static const NSInteger MDResultWindow = 10000;
 }
 
 - (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout referenceSizeForFooterInSection:(NSInteger)section {
-    if ([self loadingForSection:section] && [self countForSection:section] > 0) {
-        return CGSizeMake(collectionView.bounds.size.width, 44);
-    }
+    if ([self showsPagerForSection:section]) return CGSizeMake(collectionView.bounds.size.width, 52);
     return CGSizeZero;
-}
-
-- (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
-    NSInteger count = [self countForSection:indexPath.section];
-    if (count == 0 || indexPath.item < count - 6) return;
-    if (!self.browsing) [self loadMoreResults];
-    else if (indexPath.section == 0) [self loadMorePopular];
-    else [self loadMoreLatest];
 }
 
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
@@ -433,7 +541,7 @@ static const NSInteger MDResultWindow = 10000;
 }
 
 - (UIEdgeInsets)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout insetForSectionAtIndex:(NSInteger)section {
-    return UIEdgeInsetsMake(8, 12, 20, 12);
+    return UIEdgeInsetsMake(8, 12, 8, 12);
 }
 
 - (CGFloat)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout minimumLineSpacingForSectionAtIndex:(NSInteger)section { return 12; }

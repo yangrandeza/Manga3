@@ -3,51 +3,114 @@
 #import <CommonCrypto/CommonDigest.h>
 #import <ImageIO/ImageIO.h>
 
-static UIImage *MDDecodedImage(NSData *data, size_t maxSide) {
-    if (data.length < 8) return nil;
-    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
-    if (!source) return nil;
-    NSDictionary *options = @{
-        (id)kCGImageSourceShouldCache: @NO
-    };
-    CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, (__bridge CFDictionaryRef)options);
-    CFRelease(source);
-    if (!image) return nil;
+static const NSInteger MDCoverPixelCap = 320;
+static const NSInteger MDPagePixelCap = 1600;
+static const NSUInteger MDCoverCacheCount = 60;
+static const NSUInteger MDCoverCacheBytes = 14 * 1024 * 1024;
 
-    size_t width = CGImageGetWidth(image);
-    size_t height = CGImageGetHeight(image);
-    if (width < 1 || height < 1) {
-        CGImageRelease(image);
-        return nil;
-    }
-    size_t targetWidth = width;
-    size_t targetHeight = height;
-    if (width > maxSide || height > maxSide) {
-        double scale = (double)maxSide / (double)MAX(width, height);
-        targetWidth = MAX((size_t)(width * scale), 1);
-        targetHeight = MAX((size_t)(height * scale), 1);
-    }
-
-    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-    CGBitmapInfo info = kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little;
-    CGContextRef context = CGBitmapContextCreate(NULL, targetWidth, targetHeight, 8, targetWidth * 4, space, info);
-    CGColorSpaceRelease(space);
-    UIImage *result = nil;
-    if (context) {
-        CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
-        CGContextDrawImage(context, CGRectMake(0, 0, targetWidth, targetHeight), image);
-        CGImageRef decoded = CGBitmapContextCreateImage(context);
-        CGContextRelease(context);
-        if (decoded) {
-            result = [UIImage imageWithCGImage:decoded scale:1.0 orientation:UIImageOrientationUp];
-            CGImageRelease(decoded);
-        }
-    } else {
-        result = [UIImage imageWithCGImage:image scale:1.0 orientation:UIImageOrientationUp];
-    }
-    CGImageRelease(image);
-    return result;
+static dispatch_queue_t MDDecodeQueue(void) {
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        queue = dispatch_queue_create("com.yangrandeza.manga3.imagedecode", DISPATCH_QUEUE_SERIAL);
+    });
+    return queue;
 }
+
+static NSUInteger MDImageByteCost(UIImage *image) {
+    CGImageRef cg = image.CGImage;
+    if (!cg) return 1;
+    size_t width = CGImageGetWidth(cg);
+    size_t height = CGImageGetHeight(cg);
+    if (width < 1 || height < 1) return 1;
+    unsigned long long bytes = (unsigned long long)width * (unsigned long long)height * 4ull;
+    if (bytes < 1) return 1;
+    if (bytes > (unsigned long long)NSUIntegerMax) return NSUIntegerMax;
+    return (NSUInteger)bytes;
+}
+
+// Downsample with ImageIO so the full-size bitmap is never allocated.
+// iOS 9: thumbnail options have been available since iOS 4 / 7.
+static UIImage *MDDecodedImage(NSData *data, size_t maxPixel) {
+    if (data.length < 8 || maxPixel < 1) return nil;
+    @autoreleasepool {
+        CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
+        if (!source) return nil;
+        NSDictionary *options = @{
+            (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+            (id)kCGImageSourceThumbnailMaxPixelSize: @(maxPixel),
+            (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
+            (id)kCGImageSourceShouldCache: @NO,
+            (id)kCGImageSourceShouldCacheImmediately: @NO
+        };
+        CGImageRef thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
+        CFRelease(source);
+        if (!thumb) return nil;
+        size_t width = CGImageGetWidth(thumb);
+        size_t height = CGImageGetHeight(thumb);
+        UIImage *result = nil;
+        if (width >= 1 && height >= 1) {
+            CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+            CGBitmapInfo info = kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little;
+            CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, width * 4, space, info);
+            CGColorSpaceRelease(space);
+            if (context) {
+                CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
+                CGContextDrawImage(context, CGRectMake(0, 0, width, height), thumb);
+                CGImageRef decoded = CGBitmapContextCreateImage(context);
+                CGContextRelease(context);
+                if (decoded) {
+                    result = [UIImage imageWithCGImage:decoded scale:1.0 orientation:UIImageOrientationUp];
+                    CGImageRelease(decoded);
+                }
+            }
+        }
+        CGImageRelease(thumb);
+        return result;
+    }
+}
+
+@interface MDImageTicket ()
+- (BOOL)isCancelled;
+- (void)setTask:(NSURLSessionTask *)task;
+- (NSURLSessionTask *)task;
+@end
+
+@implementation MDImageTicket {
+    BOOL _cancelled;
+    NSURLSessionTask *_task;
+}
+
+- (void)cancel {
+    @synchronized(self) {
+        _cancelled = YES;
+        [_task cancel];
+        _task = nil;
+    }
+}
+
+- (BOOL)isCancelled {
+    @synchronized(self) {
+        return _cancelled;
+    }
+}
+
+- (void)setTask:(NSURLSessionTask *)task {
+    BOOL cancelled = NO;
+    @synchronized(self) {
+        _task = task;
+        cancelled = _cancelled;
+    }
+    if (cancelled) [task cancel];
+}
+
+- (NSURLSessionTask *)task {
+    @synchronized(self) {
+        return _task;
+    }
+}
+
+@end
 
 @interface ImageLoader ()
 @property (strong, nonatomic) NSURLSession *session;
@@ -77,8 +140,8 @@ static UIImage *MDDecodedImage(NSData *data, size_t maxSide) {
         _session = [NSURLSession sessionWithConfiguration:configuration];
 
         _coverCache = [[NSCache alloc] init];
-        _coverCache.countLimit = 80;
-        _coverCache.totalCostLimit = 12 * 1024 * 1024;
+        _coverCache.countLimit = MDCoverCacheCount;
+        _coverCache.totalCostLimit = MDCoverCacheBytes;
 
         _pageCache = [[NSCache alloc] init];
         _pageCache.countLimit = 3;
@@ -99,68 +162,99 @@ static UIImage *MDDecodedImage(NSData *data, size_t maxSide) {
 - (void)purge {
     [self.coverCache removeAllObjects];
     [self.pageCache removeAllObjects];
+    [[NSURLCache sharedURLCache] removeAllCachedResponses];
 }
 
 - (void)purgePages {
     [self.pageCache removeAllObjects];
 }
 
+- (void)purgeCovers {
+    [self.coverCache removeAllObjects];
+}
+
 - (NSURLSessionTask *)loadPath:(NSString *)path
                           page:(BOOL)page
                     completion:(void (^)(UIImage *image))completion {
+    MDImageTicket *ticket = [[MDImageTicket alloc] init];
+    NSInteger maxPixel = page ? MDPagePixelCap : MDCoverPixelCap;
+    [self beginLoad:path page:page maxPixel:maxPixel ticket:ticket completion:completion];
+    return [ticket task];
+}
+
+- (MDImageTicket *)loadCoverPath:(NSString *)path
+                        maxPixel:(NSInteger)maxPixel
+                      completion:(void (^)(UIImage *image))completion {
+    if (maxPixel < 1 || maxPixel > MDCoverPixelCap) maxPixel = MDCoverPixelCap;
+    MDImageTicket *ticket = [[MDImageTicket alloc] init];
+    [self beginLoad:path page:NO maxPixel:maxPixel ticket:ticket completion:completion];
+    return ticket;
+}
+
+- (void)deliver:(UIImage *)image ticket:(MDImageTicket *)ticket completion:(void (^)(UIImage *image))completion {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if ([ticket isCancelled]) return;
+        if (completion) completion(image);
+    });
+}
+
+- (void)storeDecoded:(UIImage *)image path:(NSString *)path page:(BOOL)page {
+    if (!image || path.length == 0) return;
+    NSCache *cache = page ? self.pageCache : self.coverCache;
+    [cache setObject:image forKey:path cost:MDImageByteCost(image)];
+}
+
+- (void)beginLoad:(NSString *)path
+             page:(BOOL)page
+         maxPixel:(NSInteger)maxPixel
+           ticket:(MDImageTicket *)ticket
+       completion:(void (^)(UIImage *image))completion {
     if (path.length == 0) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (completion) completion(nil);
-        });
-        return nil;
-    }
-    if (![ [APIClient sharedClient] isRemoteImagePath:path ]) {
-        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-            NSString *file = path;
-            if ([file hasPrefix:@"file:"]) file = [[NSURL URLWithString:file] path];
-            NSData *data = [[NSFileManager defaultManager] fileExistsAtPath:file] ? [NSData dataWithContentsOfFile:file] : nil;
-            UIImage *image = nil;
-            if (data.length) {
-                @autoreleasepool {
-                    image = MDDecodedImage(data, 1600);
-                }
-            }
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (completion) completion(image);
-            });
-        });
-        return nil;
+        [self deliver:nil ticket:ticket completion:completion];
+        return;
     }
     NSCache *cache = page ? self.pageCache : self.coverCache;
     UIImage *cached = [cache objectForKey:path];
     if (cached) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (completion) completion(cached);
+        [self deliver:cached ticket:ticket completion:completion];
+        return;
+    }
+    if (![ [APIClient sharedClient] isRemoteImagePath:path ]) {
+        dispatch_async(MDDecodeQueue(), ^{
+            if ([ticket isCancelled]) return;
+            NSString *file = path;
+            if ([file hasPrefix:@"file:"]) file = [[NSURL URLWithString:file] path];
+            NSData *data = [[NSFileManager defaultManager] fileExistsAtPath:file] ? [NSData dataWithContentsOfFile:file] : nil;
+            UIImage *image = data.length ? MDDecodedImage(data, (size_t)maxPixel) : nil;
+            if ([ticket isCancelled]) return;
+            [self storeDecoded:image path:path page:page];
+            [self deliver:image ticket:ticket completion:completion];
         });
-        return nil;
+        return;
     }
     if (!page) {
         NSString *file = [self coverFileForPath:path];
-        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        dispatch_async(MDDecodeQueue(), ^{
+            if ([ticket isCancelled]) return;
             NSData *data = [[NSFileManager defaultManager] fileExistsAtPath:file] ? [NSData dataWithContentsOfFile:file] : nil;
-            UIImage *image = nil;
             if (data.length) {
-                @autoreleasepool {
-                    image = MDDecodedImage(data, 512);
+                UIImage *image = MDDecodedImage(data, (size_t)maxPixel);
+                if ([ticket isCancelled]) return;
+                if (image) {
+                    [self storeDecoded:image path:path page:NO];
+                    [self deliver:image ticket:ticket completion:completion];
+                    return;
                 }
             }
+            if ([ticket isCancelled]) return;
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (image) {
-                    [cache setObject:image forKey:path cost:MAX((NSUInteger)(image.size.width * image.size.height * 4), 1)];
-                    if (completion) completion(image);
-                } else {
-                    [self loadRemotePath:path page:NO allowRetry:YES completion:completion];
-                }
+                if ([ticket isCancelled]) return;
+                [self loadRemotePath:path page:NO maxPixel:maxPixel allowRetry:YES ticket:ticket completion:completion];
             });
         });
-        return nil;
+        return;
     }
-    return [self loadRemotePath:path page:page allowRetry:YES completion:completion];
+    [self loadRemotePath:path page:YES maxPixel:maxPixel allowRetry:YES ticket:ticket completion:completion];
 }
 
 - (NSString *)coverDirectory {
@@ -200,53 +294,45 @@ static UIImage *MDDecodedImage(NSData *data, size_t maxSide) {
     }
 }
 
-- (NSURLSessionTask *)loadRemotePath:(NSString *)path
-                                page:(BOOL)page
-                          allowRetry:(BOOL)allowRetry
-                          completion:(void (^)(UIImage *image))completion {
-    NSCache *cache = page ? self.pageCache : self.coverCache;
+- (void)loadRemotePath:(NSString *)path
+                  page:(BOOL)page
+              maxPixel:(NSInteger)maxPixel
+            allowRetry:(BOOL)allowRetry
+                ticket:(MDImageTicket *)ticket
+            completion:(void (^)(UIImage *image))completion {
+    if ([ticket isCancelled]) return;
     NSURL *url = [[APIClient sharedClient] URLWithPath:path];
     if (!url) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (completion) completion(nil);
-        });
-        return nil;
+        [self deliver:nil ticket:ticket completion:completion];
+        return;
     }
     NSMutableURLRequest *request = [[APIClient sharedClient] authenticatedRequestWithURL:url];
     __weak ImageLoader *weakSelf = self;
     NSURLSessionDataTask *task = [self.session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        if (error.code == NSURLErrorCancelled) return;
+        if (error.code == NSURLErrorCancelled || [ticket isCancelled]) return;
         ImageLoader *loader = weakSelf;
         NSInteger status = [response isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)response statusCode] : 0;
         if (status != 200) {
             [[NSURLCache sharedURLCache] removeCachedResponseForRequest:request];
-            if (status == 401 && allowRetry && loader) {
-                [loader loadRemotePath:path page:page allowRetry:NO completion:completion];
+            if (status == 401 && allowRetry && loader && ![ticket isCancelled]) {
+                [loader loadRemotePath:path page:page maxPixel:maxPixel allowRetry:NO ticket:ticket completion:completion];
                 return;
             }
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (completion) completion(nil);
-            });
+            [loader deliver:nil ticket:ticket completion:completion];
             return;
         }
-        UIImage *image = nil;
-        if (!error && data.length) {
-            @autoreleasepool {
-                image = MDDecodedImage(data, page ? 1600 : 512);
-            }
-        }
-        if (image && !page) [loader storeCoverData:data path:path];
-        if (image) {
-            NSUInteger cost = (NSUInteger)(image.size.width * image.size.height * 4.0);
-            if (cost < 1) cost = 1;
-            [cache setObject:image forKey:path cost:cost];
-        }
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (completion) completion(image);
+        dispatch_async(MDDecodeQueue(), ^{
+            if ([ticket isCancelled]) return;
+            UIImage *image = nil;
+            if (!error && data.length) image = MDDecodedImage(data, (size_t)maxPixel);
+            if ([ticket isCancelled]) return;
+            if (image && !page) [loader storeCoverData:data path:path];
+            [loader storeDecoded:image path:path page:page];
+            [loader deliver:image ticket:ticket completion:completion];
         });
     }];
-    [task resume];
-    return task;
+    [ticket setTask:task];
+    if (![ticket isCancelled]) [task resume];
 }
 
 @end

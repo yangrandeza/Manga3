@@ -215,6 +215,7 @@
 @property (strong, nonatomic) UIScrollView *zoomView;
 @property (strong, nonatomic) UIImageView *pageView;
 @property (strong, nonatomic) UIActivityIndicatorView *spinner;
+@property (strong, nonatomic) NSURLSessionTask *task;
 @property (nonatomic) NSInteger generation;
 - (void)showPath:(NSString *)path;
 @end
@@ -260,16 +261,20 @@
 
 - (void)prepareForReuse {
     [super prepareForReuse];
+    [self.task cancel];
+    self.task = nil;
     self.generation += 1;
     self.pageView.image = nil;
     self.zoomView.zoomScale = 1;
 }
 
 - (void)showPath:(NSString *)path {
+    [self.task cancel];
+    self.task = nil;
     NSInteger generation = ++self.generation;
     [self.spinner startAnimating];
     __weak MDStripCell *weakSelf = self;
-    [[ImageLoader sharedLoader] loadPath:path page:YES completion:^(UIImage *image) {
+    self.task = [[ImageLoader sharedLoader] loadPath:path page:YES completion:^(UIImage *image) {
         MDStripCell *cell = weakSelf;
         if (!cell || cell.generation != generation) return;
         [cell.spinner stopAnimating];

@@ -255,7 +255,7 @@ async def root():
     return {
         "service": "manga3-proxy",
         "health": "/health",
-        "version": "2.4.0",
+        "version": "2.5.0",
         "auth": bool(PASSWORD),
         "userAgentSet": bool(USER_AGENT),
     }

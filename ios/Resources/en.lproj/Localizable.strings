@@ -48,6 +48,9 @@
 "search.results" = "Results";
 "search.loading" = "Loading…";
 "search.none" = "No manga found.";
+"pager.previous" = "Previous";
+"pager.next" = "Next";
+"pager.page" = "Page %ld of %ld";
 "search.needServer" = "In More, enter the server address.";
 "filter.popularity" = "Popularity";
 "filter.updated" = "Updated";

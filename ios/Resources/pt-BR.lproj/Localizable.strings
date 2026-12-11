@@ -48,6 +48,9 @@
 "search.results" = "Resultados";
 "search.loading" = "Carregando…";
 "search.none" = "Nenhum mangá encontrado.";
+"pager.previous" = "Anterior";
+"pager.next" = "Próxima";
+"pager.page" = "Página %ld de %ld";
 "search.needServer" = "Em Mais, informe o endereço do servidor.";
 "filter.popularity" = "Popularidade";
 "filter.updated" = "Atualização";

@@ -14,8 +14,11 @@
 @property (strong, nonatomic) UIImageView *coverView;
 @property (strong, nonatomic) UILabel *titleLabel;
 @property (strong, nonatomic) UILabel *badgeLabel;
+@property (copy, nonatomic) NSString *coverPath;
+@property (strong, nonatomic) MDImageTicket *coverTicket;
 @property (nonatomic) NSInteger generation;
 - (void)showManga:(NSDictionary *)manga;
+- (void)dropCover;
 @end
 
 @implementation ShelfCoverCell
@@ -58,10 +61,17 @@
     self.badgeLabel.layer.cornerRadius = 11;
 }
 
-- (void)prepareForReuse {
-    [super prepareForReuse];
+- (void)dropCover {
+    [self.coverTicket cancel];
+    self.coverTicket = nil;
+    self.coverPath = nil;
     self.generation += 1;
     self.coverView.image = nil;
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    [self dropCover];
     self.titleLabel.text = nil;
     self.badgeLabel.hidden = YES;
 }
@@ -82,11 +92,15 @@
     }
     [self setNeedsLayout];
     NSString *path = MDString(manga[@"cover"]);
+    [self dropCover];
+    self.coverPath = path;
+    if (!path.length) return;
     NSInteger generation = ++self.generation;
     __weak ShelfCoverCell *weakSelf = self;
-    [[ImageLoader sharedLoader] loadPath:path page:NO completion:^(UIImage *image) {
+    self.coverTicket = [[ImageLoader sharedLoader] loadCoverPath:path maxPixel:320 completion:^(UIImage *image) {
         ShelfCoverCell *cell = weakSelf;
         if (!cell || cell.generation != generation || !image) return;
+        if (![cell.coverPath isEqualToString:path]) return;
         cell.coverView.image = image;
     }];
 }
@@ -178,6 +192,14 @@
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)didReceiveMemoryWarning {
+    [super didReceiveMemoryWarning];
+    [[ImageLoader sharedLoader] purge];
+    for (UICollectionViewCell *cell in self.collectionView.visibleCells) {
+        if ([cell isKindOfClass:[ShelfCoverCell class]]) [(ShelfCoverCell *)cell dropCover];
+    }
 }
 
 - (void)viewDidLayoutSubviews {

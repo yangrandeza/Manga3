@@ -1,52 +1,50 @@
-# Manga3
+<p align="center">
+  <img src="assets/icon.png" alt="Manga3" width="120" height="120" />
+</p>
 
-**Portuguese:** [README.pt-BR.md](README.pt-BR.md)
+<h1 align="center">Manga3</h1>
 
-**Source:** [github.com/yangrandeza/Manga3](https://github.com/yangrandeza/Manga3) · **Releases:** [github.com/yangrandeza/Manga3/releases](https://github.com/yangrandeza/Manga3/releases)
+<p align="center">
+  A manga reader for a jailbroken iPad 3, and the small server that talks to MangaDex for it.
+</p>
 
-An unofficial manga reader for a jailbroken **iPad 3** (iOS 9.3.5, 32-bit), and the small server that makes it possible. Manga3 was formerly called MangaDex3. Version 2.3.0 and later replace that older package and, on first launch, moves its library, progress, and downloads into this app.
+<p align="center">
+  <a href="https://github.com/yangrandeza/Manga3/releases/tag/v2.5.0"><img src="https://img.shields.io/badge/version-2.5.0-111111?style=flat-square" alt="Version 2.5.0" /></a>
+  <a href="https://github.com/yangrandeza/Manga3"><img src="https://img.shields.io/badge/platform-iOS%209.0%2B%20(armv7)-111111?style=flat-square" alt="Platform iOS 9.0+ (armv7)" /></a>
+  <a href="https://github.com/yangrandeza/Manga3/pkgs/container/manga3-server"><img src="https://img.shields.io/badge/server-Docker%20%2F%20GHCR-111111?style=flat-square" alt="Server Docker / GHCR" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="License MIT" /></a>
+</p>
 
-The iPad 3 did not get a new life from Apple. This project tries to give it one. yangrandeza built the app and the server from scratch, for his own iPad, and released them under the MIT license.
+<p align="center">
+  <a href="README.pt-BR.md">Português</a>
+  ·
+  <a href="https://github.com/yangrandeza/Manga3">Source</a>
+  ·
+  <a href="https://github.com/yangrandeza/Manga3/releases">Releases</a>
+</p>
 
-iOS 9 cannot complete a modern TLS handshake with MangaDex. The iPad talks plain HTTP to a server you run. That server talks HTTPS to MangaDex and sends back small JSON and JPEG.
+## Overview
 
-```mermaid
-flowchart LR
-  iPad["iPad 3 app\niOS 9, HTTP"] --> Server["Your Manga3 server\nport 8095"]
-  Server --> MD["MangaDex API\nHTTPS"]
-```
+Manga3 is an unofficial reader for a jailbroken **iPad 3** on iOS 9.3.5 (32-bit `armv7`, 1 GB of RAM) and the proxy that makes MangaDex reachable from that device. iOS 9 cannot complete a modern TLS handshake with MangaDex. The iPad speaks plain HTTP to a server you run. That server speaks HTTPS to MangaDex and returns small JSON and JPEG.
 
-## Screenshots
+The package id is `com.yangrandeza.manga3`. Version 2.3.0 and later move an existing MangaDex3 library, progress, and offline downloads into this app on first launch. Profiles, shelves, and chapter files from 2.4.0 keep working.
 
-Screenshots of the iPad app will be added here. The same screens exist in Brazilian Portuguese and in English. More → App language chooses Automatic (the iPad's language), Portuguese (Brazil), or English.
+The interface is English and Brazilian Portuguese. More → App language is Automatic, Portuguese (Brazil), or English. Chapter languages stay on the profile.
 
-## Features
+## Key features
 
-Version 2.4.0. The app UI is Brazilian Portuguese and English.
+- **Netflix-style profiles.** Each profile has its own library, progress, downloads, color, and optional 4-digit PIN. The first one is Profile 1. A profile can stay only on this iPad, or sync later.
+- **RTL, LTR, and vertical reading.** Zoom from 1× to 3×, including both pages of a landscape spread. Page slider, brightness, night mode, and bars that hide after a few seconds.
+- **Offline chapter downloads.** On Wi-Fi the app can fetch the next unread chapters of manga you are reading. A chapter file is deleted only when no profile still needs it.
+- **Real pagination and a low-RAM cover cache.** Search, Discover (Popular), and Updated (the Browse tab) use Previous / Page X of Y / Next, localized in English and Portuguese, 24 manga per page. Changing pages replaces the list, scrolls to the top, and drops the previous page's decoded covers. Thumbnails are downsampled on a background queue to at most 320 pixels on the long side. The cover cache is capped at about 14 MB and 60 images, using the decoded RGBA cost `width * height * 4`. This is what keeps a 1 GB iPad from turning the UI white after a long scroll.
+- **English and Portuguese UI.** Separate from the chapter languages on the profile.
+- **Per-profile content filters and language priority.** Safe, suggestive, erotica, and pornographic, plus excluded tags. The server enforces the saved list. Search can only narrow it. Chapter languages are ordered per profile, Brazilian Portuguese first unless you change that.
 
-- Profiles, like a profile picker. The first one is named Perfil 1. A short setup covers name, color, languages, content filter, reading direction, an optional 4-digit PIN, and "only on this iPad".
-- Per-profile chapter languages, with Brazilian Portuguese first and an order you can change. The server uses that list.
-- A content filter of the four MangaDex ratings: safe, suggestive, erotica, and pornographic, plus optional excluded tags. The server enforces the saved list. Search can only narrow it.
-- Library as a cover grid, with shelves (Reading, Plan to read, Completed, On hold), unread badges, and a Continue strip.
-- History grouped by manga. The row opens the manga. Continue resumes the chapter and page.
-- A New tab for new chapters of manga you saved.
-- Discover when the search box is empty: Popular and Updated. Search sends the title you type. A Filters sheet covers order, status, demographic, tags, and the ratings this search is allowed to use.
-- Reader: right to left, left to right, or vertical. Zoom from 1× to 3×, including both pages of a landscape spread. Page slider, brightness, night mode, bars that hide after a few seconds, and a chapter list opened from the chapter title.
-- Offline downloads. Wi-Fi can fetch the next unread chapters of manga you are reading. A chapter file is deleted from disk only when no profile still needs it. Progress is saved on the iPad and can sync later.
-- Optional sync of a profile that is not "only on this iPad": library, progress, settings, and the content filter.
-- App language under More: Automatic (follows the iPad), Portuguese (Brazil), or English. That is separate from the chapter languages on the profile.
-- Search, filters, Popular, Updated, and chapter lists keep loading as you scroll.
-- Page quality, under More and in the reader: Saver or High. High uses the original pages.
-
-## Requirements
-
-- A jailbroken iPad 3 on iOS 9, or another armv7 device on iOS 9 or later. The package is rootful (`iphoneos-arm`) and installs in `/Applications`.
-- A machine that can run Docker, for the server. 1 CPU and a few hundred megabytes of RAM are enough for personal use.
-- A network path from the iPad to that machine. The app uses HTTP, not HTTPS.
+Also in the app: a library grid with shelves and unread badges, history grouped by manga, a New tab, filters for order, status, demographic, and tags, and Saver or High page quality.
 
 ## Quick start
 
-The server is the published Docker image [`ghcr.io/yangrandeza/manga3-server`](https://github.com/yangrandeza/Manga3/pkgs/container/manga3-server), tagged `2.4.0` and `latest`. The quick start only pulls that image.
+The server image is [`ghcr.io/yangrandeza/manga3-server`](https://github.com/yangrandeza/Manga3/pkgs/container/manga3-server), tag `2.5.0` (and `latest` once that tag has been published).
 
 1. Copy the example environment file and set a password of at least 8 characters.
 
@@ -60,31 +58,11 @@ The server is the published Docker image [`ghcr.io/yangrandeza/manga3-server`](h
    docker compose up -d
    ```
 
-   Compose pulls `ghcr.io/yangrandeza/manga3-server` and listens on port 8095. The Compose service is `manga3`.
+   Compose pulls `ghcr.io/yangrandeza/manga3-server:2.5.0` and listens on port 8095.
 
 3. Open `http://YOUR-SERVER:8095/health`. It should return `{"ok": true, ...}`. On the iPad, set the server to `http://YOUR-SERVER:8095` and the same password.
 
-The server exits immediately if `APP_PASSWORD` is missing or shorter than 8 characters. Building from this repository is in [Building from source](#building-from-source).
-
-## Install the app
-
-Download [`com.yangrandeza.manga3_2.4.0_iphoneos-arm.deb`](https://github.com/yangrandeza/Manga3/releases/download/v2.4.0/com.yangrandeza.manga3_2.4.0_iphoneos-arm.deb) from the [v2.4.0 release](https://github.com/yangrandeza/Manga3/releases/tag/v2.4.0). Installing it replaces the old MangaDex3 package. The first launch moves the saved library, progress, and downloads into Manga3.
-
-1. Copy the `.deb` to the iPad.
-2. Open it in Filza or iFile and install it.
-3. Installing a package that is not from a signed Cydia repository needs AppSync Unified, or an equivalent that allows unsigned packages. Respring if the icon does not appear.
-
-A Cydia repository is a directory of `.deb` files plus a `Packages` index served over HTTP. Point Cydia at that URL. The package id is `com.yangrandeza.manga3`. The app is installed at `/Applications/Manga3.app`.
-
-## First run
-
-1. The app opens on "Quem está lendo?" (Who is reading?). Perfil 1 is already there. You can add another profile. Setup is four short screens and can be skipped.
-2. If the password is empty, the server screen opens. Enter `http://YOUR-SERVER:8095` and the password, then test the connection.
-3. Browse starts on Discover. Save a manga with Favoritar. Continue on the library opens the last page.
-
-The app speaks Brazilian Portuguese and English. More → App language is Automatic, Portuguese (Brazil), or English. Chapter languages stay on the profile, under Edit profile → Chapter languages.
-
-## Configuration
+The server exits if `APP_PASSWORD` is missing or shorter than 8 characters. If tag `2.5.0` is not on GHCR yet, build it from this repository with the steps under [Building from source](#building-from-source).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -92,25 +70,47 @@ The app speaks Brazilian Portuguese and English. More → App language is Automa
 | `PROXY_TOKEN` | none | Older name for the same secret, used only if `APP_PASSWORD` is empty. |
 | `PORT` | `8095` | Port on your machine. Inside the container the server listens on 8095. |
 | `DATA_DIR` | `/data` | Profiles database and cache. Docker stores this in the `manga3-data` volume. |
-| `MANGADEX_USER_AGENT` | a Manga3 string | User-Agent the server sends to MangaDex. MangaDex asks clients to identify themselves. |
+| `MANGADEX_USER_AGENT` | a Manga3 string | User-Agent the server sends to MangaDex. |
 | `IMAGE_CACHE_MAX_MB` | `150` | Disk cache for proxied images. |
 | `IMAGE_MAX_SIDE` | `1536` | Longest side of a recompressed page, in pixels. |
 | `JPEG_QUALITY` | `72` | JPEG quality after recompress. |
 | `ATHOME_FORCE_443` | `1` | Ask MangaDex@Home for port 443. |
-| `CONTENT_RATINGS` | `safe,suggestive,erotica` | Ceiling used only when a profile has no saved filter yet. The profile filter still wins once it is synced. |
+| `CONTENT_RATINGS` | `safe,suggestive,erotica` | Ceiling used only when a profile has no saved filter yet. |
+
+The app speaks HTTP. Anyone on the path between the iPad and the server can read the password and the pages. Set `APP_PASSWORD`, do not publish port 8095 on the open internet, and use a network you trust or a VPN. The password is one secret for the server. It is not a MangaDex account, and it is not a separate password per profile. The PIN only locks a profile on the iPad.
+
+## iOS 9 installation
+
+Download [`com.yangrandeza.manga3_2.5.0_iphoneos-arm.deb`](https://github.com/yangrandeza/Manga3/releases/download/v2.5.0/com.yangrandeza.manga3_2.5.0_iphoneos-arm.deb) from the [v2.5.0 release](https://github.com/yangrandeza/Manga3/releases/tag/v2.5.0). The package is rootful (`iphoneos-arm`) and installs at `/Applications/Manga3.app`. It needs a jailbroken armv7 device on iOS 9.0 or later. The iPad 3 on iOS 9.3.5 is the machine it was built for.
+
+**Filza or iFile.** Copy the `.deb` to the iPad, open it, and install it. A package that is not from a signed Cydia repository needs AppSync Unified, or an equivalent that allows unsigned packages. Respring if the icon does not appear.
+
+**Cydia.** A Cydia repository is a directory of `.deb` files plus a `Packages` index served over HTTP. Point Cydia at that URL. The package id is `com.yangrandeza.manga3`.
+
+On first launch the app moves a previous MangaDex3 library, progress, and downloads if they are still on the device. Then it opens on "Who is reading?" / "Quem está lendo?". If the password is empty, the server screen opens. Enter `http://YOUR-SERVER:8095` and the password, then test the connection. Browse starts on Discover. Save a manga, then Continue on the library opens the last page.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  iPad["Manga3.app\niOS 9, armv7, HTTP"] --> Server["manga3-server\nDocker, port 8095"]
+  Server --> API["MangaDex API\nHTTPS"]
+  Server --> Home["MangaDex@Home\nchapter pages"]
+  Server --> Covers["uploads.mangadex.org\ncover thumbnails"]
+```
+
+The iPad never opens a TLS connection to MangaDex. Search pages are explicit: the app asks for `offset` and `limit` (24) and replaces the on-screen array. Cover JPEG stays on disk under Caches; only a downsampled RGBA thumbnail is kept in the `NSCache`. Reader pages are a separate small cache and are not the Browse grid.
 
 ## Building from source
 
 ### Server
 
-The quick start pulls the published image. To build this repository instead:
-
 ```bash
-docker build -t ghcr.io/yangrandeza/manga3-server:latest ./backend
+docker build -t ghcr.io/yangrandeza/manga3-server:2.5.0 ./backend
 docker compose up -d
 ```
 
-From `backend/`, `docker compose up -d --build` does the same. To run it without Docker:
+From `backend/`, `docker compose up -d --build` builds the image in that directory. Without Docker:
 
 ```bash
 python3 -m venv .venv
@@ -120,15 +120,17 @@ APP_PASSWORD='choose-a-long-password' DATA_DIR=/tmp/mangadex3-data \
   ../.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8095
 ```
 
-Tests:
+Tests (pytest is installed for the test run only; it is not in the image):
 
 ```bash
+python3 -m venv .venv
+.venv/bin/pip install -r backend/requirements.txt pytest
 cd backend && PYTHONPATH=. ../.venv/bin/pytest tests -q
 ```
 
 ### iPad app
 
-The app is Objective-C, Theos, `ARCHS=armv7`, deployment target iOS 9.0, SDK iOS 9.3. GitHub Actions does not compile it: the iOS 9.3 SDK is not redistributed. Build it on a machine where Theos and that SDK are already installed.
+Objective-C, Theos, `ARCHS=armv7`, deployment target iOS 9.0, SDK iOS 9.3. GitHub Actions does not compile it: the iOS 9.3 SDK is not redistributed. Build it on a machine where Theos and that SDK are already installed.
 
 ```bash
 export THEOS=$HOME/theos
@@ -136,43 +138,111 @@ cd ios
 make package FINALPACKAGE=1
 ```
 
-The package is written to `ios/packages/`. On a tag `v*`, the release workflow attaches the `.deb` that is already in the repository. It does not compile one.
+The package is written to `ios/packages/`. On a tag `v*`, the release workflow attaches the `.deb` already in the repository. It does not compile one.
 
-## Security
+## Credits and acknowledgments
 
-The app speaks HTTP. Anyone on the path between the iPad and the server can read the password and the pages.
+Full notices, including Pillow's bundled codecs and the CI actions, are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). The tables below match that file. Manga3's own copyright is yangrandeza, MIT, 2026.
 
-- Set `APP_PASSWORD`. The server will not start without one.
-- Do not publish port 8095 on the open internet.
-- Use it on a network you trust, or reach the server through a VPN.
-- The password is one secret for the server, not a MangaDex account, and not a separate password per profile. The PIN only locks a profile on the iPad.
+The only catalog is MangaDex. This repository does not use Suwayomi, Tachiyomi, Mihon, or any other provider. There is no Node package, CocoaPods, or Swift package. Icons and tab glyphs are original. The UI uses the iOS system font.
 
-## FAQ
+### Catalog
 
-**The iPad says it cannot connect.** The URL must start with `http://`, include the port, and be reachable from the iPad. `https://` to this server is not what the app is built for.
+| Name | Role | License | Link |
+| --- | --- | --- | --- |
+| MangaDex | Search, manga, chapters, tags, and ratings through the public API. Unofficial client. Pages stay credited to the scanlation groups MangaDex returns. | MangaDex API terms. Content is not relicensed. | https://mangadex.org · https://api.mangadex.org/docs/ |
+| MangaDex uploads | Cover files the server proxies as 256 px thumbnails. | Same as MangaDex. | https://uploads.mangadex.org |
+| MangaDex@Home | Chapter page bytes. | Same as MangaDex. | https://api.mangadex.network |
 
-**Search returns nothing.** The profile's languages and content filter apply. A title only published in a language you did not select will not show. Widen the filter under More, Profile, Content filter.
+### Server dependencies
 
-**Covers are blank offline.** A cover is kept after it has been opened once. A manga you have never opened online has no cover file yet. Downloaded chapters still open.
+Direct pins in `backend/requirements.txt`, installed by `backend/Dockerfile`:
 
-**A profile came back after I deleted it.** Deletion of a synced profile sends a tombstone to the server. The iPad needs to reach the server once. "Only on this iPad" profiles are removed locally and are not on the server.
+| Name | Version | Role | License | Link |
+| --- | --- | --- | --- | --- |
+| FastAPI | 0.165.2 | HTTP API. | MIT | https://github.com/fastapi/fastapi |
+| Uvicorn | 0.56.0 | ASGI process. | BSD-3-Clause | https://github.com/Kludex/uvicorn |
+| HTTPX | 0.29.0 | HTTPS client to MangaDex. | BSD-3-Clause | https://github.com/encode/httpx |
+| Pillow | 13.0.0 | JPEG recompress of chapter pages. | MIT-CMU | https://github.com/python-pillow/Pillow |
 
-**Can I use my own CBZ or PDF?** Not in this version.
+Installed because those pins require them (no optional extras):
 
-## Roadmap
+| Name | Version | Role | License | Link |
+| --- | --- | --- | --- | --- |
+| Starlette | 1.10.0 | FastAPI's web toolkit. | BSD-3-Clause | https://github.com/Kludex/starlette |
+| Pydantic | 2.14.4 | Models. | MIT | https://github.com/pydantic/pydantic |
+| pydantic-core | 2.50.5 | Validation core. | MIT | https://github.com/pydantic/pydantic |
+| typing-inspection | 0.4.5 | Type inspection for Pydantic. | MIT | https://github.com/pydantic/typing-inspection |
+| annotated-doc | 0.0.7 | Required by FastAPI. | MIT | https://github.com/fastapi/annotated-doc |
+| annotated-types | 0.8.0 | Constraint metadata for Pydantic. | MIT | https://github.com/annotated-types/annotated-types |
+| typing-extensions | 4.16.0 | Typing backport. | PSF License 2.0 | https://github.com/python/typing_extensions |
+| AnyIO | 4.16.0 | Async layer for Starlette and HTTPX. | MIT | https://github.com/agronholm/anyio |
+| Click | 8.5.1 | Required by Uvicorn. | BSD-3-Clause | https://github.com/pallets/click |
+| h11 | 0.16.0 | HTTP/1.1 for Uvicorn and HTTPCore. | MIT | https://github.com/python-hyper/h11 |
+| HTTPCore | 1.0.9 | Connection pool for HTTPX. | BSD-3-Clause | https://github.com/encode/httpcore |
+| certifi | 2026.11.20 | Mozilla CA bundle for HTTPS. | MPL-2.0 | https://github.com/certifi/python-certifi |
+| idna | 3.22 | Domain names for HTTPX. | BSD-3-Clause | https://github.com/kjd/idna |
+| OpenTelemetry API | 1.46.1 | Imported by FastAPI. No exporter is configured, and the OpenTelemetry SDK is not installed. | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python |
 
-Nothing here is promised. Ideas that have been discussed and then left out on purpose: a web panel for the server, and reading your own PDF, EPUB, and CBZ files. Both would be separate work.
+Pillow 13.0.0's wheel license also covers libjpeg (Independent JPEG Group), zlib, libpng, libtiff, libwebp, OpenJPEG, FreeType, HarfBuzz, Little CMS, bzip2, XZ Utils liblzma, Brotli, Zstandard, libaom, dav1d, libavif, libyuv, Raqm, and the X11 stubs named in that file. This software is based in part on the work of the Independent JPEG Group. This software includes code from XZ Utils <https://tukaani.org/xz/>. Component links are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
-## Contributing
+### Tests, runtime, and container
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Bugs and ideas: use the issue templates. Do not include passwords or server addresses.
+| Name | Role | License | Link |
+| --- | --- | --- | --- |
+| pytest 9.2.0, pluggy 1.7.0, iniconfig 2.3.1, packaging 26.4, Pygments 2.21.0 | Test run only. Not in the image. | MIT, MIT, MIT, Apache-2.0 OR BSD-2-Clause, BSD-2-Clause | https://github.com/pytest-dev/pytest |
+| Python 3.12 (`python:3.12-slim`) | Interpreter and standard library, including `sqlite3`. | PSF License 2.0 | https://www.python.org/ |
+| SQLite | Sync database via Python's `sqlite3`. | Public domain | https://www.sqlite.org/copyright.html |
+| Debian | Base of `python:3.12-slim`. Packages keep their own licenses. | Debian licenses | https://www.debian.org/legal/licenses/ |
+| Docker Engine and Compose | Build and `docker compose up -d`. | Apache-2.0 | https://github.com/moby/moby · https://github.com/docker/compose |
+| Docker Official Image `python` | `FROM python:3.12-slim`. | Apache-2.0 build files; contents as above | https://github.com/docker-library/python |
+| GitHub Container Registry | Hosts `ghcr.io/yangrandeza/manga3-server`. | GitHub terms | https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry |
 
-## Disclaimer
+### iOS toolchain and artwork
 
-Manga3 is unofficial. It is not affiliated with, endorsed by, or supported by MangaDex. It uses the public MangaDex API and is meant to follow MangaDex's API rules. It does not show ads and it is not a way to make money from other people's scans. Chapter pages are credited to the scanlation groups MangaDex returns.
+| Name | Role | License | Link |
+| --- | --- | --- | --- |
+| Theos | Builds the armv7 app. Not linked into the binary. | GPL-3.0 | https://github.com/theos/theos |
+| Apple iOS 9.3 SDK | Compile and link. UIKit, Foundation, CoreGraphics, ImageIO, CFNetwork, SystemConfiguration, CommonCrypto. | Apple proprietary | https://developer.apple.com/ios/ |
+| `ios/tools/liblaunch.tbd` | Local linker stub for liblaunch. | Stub in this repo; the system library is Apple's | `ios/tools/liblaunch.tbd` |
+| App icon and tab glyphs | Original. `assets/icon.png`, `ios/tools/make_assets.py`, `ios/MDIcon.m`. No icon font and no bundled font file. | MIT, with Manga3 | `assets/icon.png` |
 
-The app and the server are provided as is, under the MIT license.
+### Continuous integration and badges
+
+| Name | Role | License | Link |
+| --- | --- | --- | --- |
+| actions/checkout v4 | Checkout. | MIT | https://github.com/actions/checkout |
+| softprops/action-gh-release v2 | Publish the GitHub release. | MIT | https://github.com/softprops/action-gh-release |
+| docker/setup-qemu-action v3 | Multi-arch QEMU. | Apache-2.0 | https://github.com/docker/setup-qemu-action |
+| docker/setup-buildx-action v3 | Buildx. | Apache-2.0 | https://github.com/docker/setup-buildx-action |
+| docker/login-action v3 | GHCR login. | Apache-2.0 | https://github.com/docker/login-action |
+| docker/build-push-action v6 | Push the server image. | Apache-2.0 | https://github.com/docker/build-push-action |
+| Shields.io | Badge images in this README. Not a runtime dependency. | Apache-2.0 OR MIT | https://github.com/badges/shields |
+
+`backend/app/tags_i18n.py` is original Portuguese and Spanish wording of MangaDex's English tag names.
 
 ## License
 
 MIT. Copyright (c) 2026 yangrandeza. See [LICENSE](LICENSE).
+
+```
+Copyright (c) 2026 yangrandeza
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

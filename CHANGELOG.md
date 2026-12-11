@@ -2,6 +2,13 @@
 
 Notable changes to Manga3 (formerly MangaDex3). Version numbers follow the iPad package.
 
+## 2.5.0
+
+- Search, Discover (Popular), and Updated use an explicit pager: Previous, Page X of Y, and Next, in English and Portuguese. A page holds 24 manga. Changing pages replaces that list, scrolls to the top, and drops the previous page's decoded covers.
+- Cover thumbnails are downsampled on a background queue to at most 320 pixels on the long side before they enter memory. The cover cache is capped at about 14 MB and 60 images, counted with the decoded RGBA size (`width * height * 4`).
+- A cell cancels and ignores a stale cover fetch when it is reused. A memory warning flushes the image caches.
+- This is the fix for the iPad 3 (1 GB) going white after a long scroll through covers.
+
 ## 2.4.0
 
 - Search, filters, Popular, and Updated load the next page when you reach the bottom, up to MangaDex's 10,000 result window.

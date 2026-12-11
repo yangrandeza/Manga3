@@ -10,7 +10,7 @@
 
 services:
   manga3:
-    image: ghcr.io/yangrandeza/manga3-server:latest
+    image: ghcr.io/yangrandeza/manga3-server:2.5.0
     ports:
       - "${PORT:-8095}:8095"
     env_file:

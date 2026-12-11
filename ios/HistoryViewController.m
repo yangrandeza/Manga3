@@ -7,6 +7,45 @@
 #import "MangaDetailViewController.h"
 #import "ReaderViewController.h"
 
+@interface HistoryCell : UITableViewCell
+@property (copy, nonatomic) NSString *coverPath;
+@property (strong, nonatomic) MDImageTicket *coverTicket;
+@property (nonatomic) NSInteger generation;
+@end
+
+@implementation HistoryCell
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    [self.coverTicket cancel];
+    self.coverTicket = nil;
+    self.coverPath = nil;
+    self.generation += 1;
+    self.imageView.image = nil;
+    self.textLabel.text = nil;
+    self.detailTextLabel.text = nil;
+    self.accessoryView = nil;
+}
+
+- (void)showCover:(NSString *)path {
+    [self.coverTicket cancel];
+    self.coverTicket = nil;
+    self.coverPath = path;
+    self.imageView.image = nil;
+    if (!path.length) return;
+    NSInteger generation = ++self.generation;
+    __weak HistoryCell *weakSelf = self;
+    self.coverTicket = [[ImageLoader sharedLoader] loadCoverPath:path maxPixel:320 completion:^(UIImage *image) {
+        HistoryCell *cell = weakSelf;
+        if (!cell || cell.generation != generation || !image) return;
+        if (![cell.coverPath isEqualToString:path]) return;
+        cell.imageView.image = image;
+        [cell setNeedsLayout];
+    }];
+}
+
+@end
+
 @implementation HistoryViewController {
     NSArray *_groups;
 }
@@ -33,6 +72,19 @@
 }
 
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
+
+- (void)didReceiveMemoryWarning {
+    [super didReceiveMemoryWarning];
+    [[ImageLoader sharedLoader] purge];
+    for (UITableViewCell *cell in self.tableView.visibleCells) {
+        if ([cell isKindOfClass:[HistoryCell class]]) {
+            HistoryCell *row = (HistoryCell *)cell;
+            [row.coverTicket cancel];
+            row.coverTicket = nil;
+            row.imageView.image = nil;
+        }
+    }
+}
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
@@ -73,8 +125,8 @@
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"history"];
-    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"history"];
+    HistoryCell *cell = [tableView dequeueReusableCellWithIdentifier:@"history"];
+    if (!cell) cell = [[HistoryCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"history"];
     MDStyleCell(cell);
     NSDictionary *group = _groups[indexPath.row];
     NSDictionary *progress = group[@"progress"];
@@ -84,17 +136,8 @@
     cell.textLabel.text = title.length ? title : MDText(@"mode.manga");
     cell.detailTextLabel.text = [self subtitleForProgress:progress];
     cell.detailTextLabel.textColor = MDSecondaryColor();
-    cell.imageView.image = nil;
     cell.imageView.backgroundColor = MDFieldColor();
-    NSString *cover = MDString(library[@"cover"]);
-    if (cover.length) {
-        [[ImageLoader sharedLoader] loadPath:cover page:NO completion:^(UIImage *image) {
-            if (image && [[tableView indexPathForCell:cell] isEqual:indexPath]) {
-                cell.imageView.image = image;
-                [cell setNeedsLayout];
-            }
-        }];
-    }
+    [cell showCover:MDString(library[@"cover"])];
     UIButton *go = [UIButton buttonWithType:UIButtonTypeSystem];
     [go setTitle:MDText(@"common.continue") forState:UIControlStateNormal];
     [go setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];

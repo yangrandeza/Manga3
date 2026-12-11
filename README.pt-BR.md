@@ -22,7 +22,7 @@ As capturas do app no iPad entram aqui. As mesmas telas existem em português do
 
 ## O que tem
 
-Versão 2.4.0. A interface do app está em português do Brasil e em inglês.
+Versão 2.5.0. A interface do app está em português do Brasil e em inglês. Os créditos completos estão em [README.md](README.md) e em [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 - Perfis, no estilo de quem está lendo. O primeiro se chama Perfil 1. A criação passa por nome, cor, idiomas, filtro de conteúdo, direção de leitura, PIN opcional de 4 números e "somente neste iPad". Dá para pular.
 - Idiomas dos capítulos por perfil, com português do Brasil no topo e uma ordem que você muda. O servidor usa essa lista.
@@ -35,7 +35,7 @@ Versão 2.4.0. A interface do app está em português do Brasil e em inglês.
 - Downloads offline. No Wi-Fi o app pode baixar os próximos não lidos do que você está lendo. O arquivo só sai do disco quando nenhum perfil ainda precisa dele. O progresso fica no iPad e pode sincronizar depois.
 - Sincronização opcional de um perfil que não é "somente neste iPad": biblioteca, progresso, ajustes e filtro de conteúdo.
 - Idioma do app em Mais: Automático (segue o iPad), Português (Brasil) ou English. Isso é separado dos idiomas dos capítulos do perfil.
-- Busca, filtros, Popular, Atualizados e a lista de capítulos continuam carregando conforme você desce.
+- Busca, Descobrir (Popular) e Atualizados usam paginação explícita: Anterior, Página X de Y e Próxima, com cerca de 24 mangás por página. Trocar de página substitui a lista, volta ao topo e solta as capas da página anterior. A cache de capas fica limitada para o iPad 3 de 1 GB.
 - Qualidade das páginas, em Mais e no leitor: Econômica ou Alta. Alta usa as páginas originais.
 
 ## Requisitos
@@ -46,7 +46,7 @@ Versão 2.4.0. A interface do app está em português do Brasil e em inglês.
 
 ## Começar
 
-O servidor é a imagem Docker publicada [`ghcr.io/yangrandeza/manga3-server`](https://github.com/yangrandeza/Manga3/pkgs/container/manga3-server), nas tags `2.4.0` e `latest`. O começo rápido só baixa essa imagem.
+O servidor é a imagem Docker publicada [`ghcr.io/yangrandeza/manga3-server`](https://github.com/yangrandeza/Manga3/pkgs/container/manga3-server), nas tags `2.5.0` e `latest`. O começo rápido só baixa essa imagem.
 
 1. Copie o exemplo e defina uma senha de pelo menos 8 caracteres.
 
@@ -68,7 +68,7 @@ O servidor encerra na hora se `APP_PASSWORD` estiver vazio ou tiver menos de 8 c
 
 ## Instalar o app
 
-Baixe [`com.yangrandeza.manga3_2.4.0_iphoneos-arm.deb`](https://github.com/yangrandeza/Manga3/releases/download/v2.4.0/com.yangrandeza.manga3_2.4.0_iphoneos-arm.deb) na [release v2.4.0](https://github.com/yangrandeza/Manga3/releases/tag/v2.4.0). A instalação substitui o pacote antigo do MangaDex3. A primeira abertura move a biblioteca, o progresso e os downloads para o Manga3.
+Baixe [`com.yangrandeza.manga3_2.5.0_iphoneos-arm.deb`](https://github.com/yangrandeza/Manga3/releases/download/v2.5.0/com.yangrandeza.manga3_2.5.0_iphoneos-arm.deb) na [release v2.5.0](https://github.com/yangrandeza/Manga3/releases/tag/v2.5.0). A instalação substitui o pacote antigo do MangaDex3. A primeira abertura move a biblioteca, o progresso e os downloads para o Manga3.
 
 1. Copie o `.deb` para o iPad.
 2. Abra no Filza ou no iFile e instale.
